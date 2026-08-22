@@ -1,4 +1,8 @@
-import { DEFAULT_CHANGE_CAUSE, DEFAULT_FORM_META, ERROR_CAUSES } from "./constants";
+import {
+  DEFAULT_CHANGE_CAUSE,
+  DEFAULT_FORM_META,
+  ERROR_CAUSES,
+} from "./constants";
 import { FormCore, type FormCoreOptions } from "./FormCore";
 import { RunningValidatorMap } from "./RunningValidatorMap";
 import type {
@@ -19,9 +23,21 @@ import type {
 } from "./types";
 import { cache } from "./utils/cache";
 import { clone } from "./utils/clone";
-import { createSubject, type Observer, type Subject } from "./utils/createSubject";
-import { collectFieldPaths, entries, get, isPlainObject, set } from "./utils/object";
+import {
+  createSubject,
+  type Observer,
+  type Subject,
+} from "./utils/createSubject";
+import {
+  collectFieldPaths,
+  entries,
+  get,
+  isPlainObject,
+  keys,
+  set,
+} from "./utils/object";
 import { parseRawError } from "./utils/parseRawError";
+import { parseWildcardDeepKeys } from "./utils/parseWildcardDeepKeys";
 import { transformErrors } from "./utils/transformErrors";
 
 type ValueSubjects<TFormValues, TKey extends DeepKeys<TFormValues>> = Map<
@@ -30,7 +46,9 @@ type ValueSubjects<TFormValues, TKey extends DeepKeys<TFormValues>> = Map<
 >;
 
 type ValueSubscribers<TFormValues> = {
-  [key in DeepKeys<TFormValues>]?: (props: ValueChangeData<TFormValues, key>) => void;
+  [key in DeepKeys<TFormValues>]?: (
+    props: ValueChangeData<TFormValues, key>,
+  ) => void;
 };
 
 interface OnSubmitData<TFormValues> {
@@ -47,7 +65,9 @@ interface OnSubmitFailedData<TFormValues> {
   form: FormControl<TFormValues>;
 }
 
-export interface FormControlOptions<TFormValues> extends FormCoreOptions<TFormValues> {
+export interface FormControlOptions<
+  TFormValues,
+> extends FormCoreOptions<TFormValues> {
   valueSubscribers?: ValueSubscribers<TFormValues>;
   onSubmit?: (data: OnSubmitData<TFormValues>) => void;
   onSubmitFailed?: (data: OnSubmitFailedData<TFormValues>) => void;
@@ -90,7 +110,9 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
 
     this.valueSubjects.set(field, subject);
 
-    return (subject as Subject<ValueChangeData<TFormValues, TField>>).subscribe(subscriber);
+    return (subject as Subject<ValueChangeData<TFormValues, TField>>).subscribe(
+      subscriber,
+    );
   };
 
   _runSyncValidator = <TField extends DeepKeys<TFormValues>>(
@@ -98,7 +120,12 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
     field: TField,
     value: DeepValue<TFormValues, TField> = this.getFieldValue(field),
   ): FieldError<TField>[] => {
-    const validator = this.validators[cause][field];
+    const validatorKey = field
+      .split(".")
+      .map((segment) => (/^\d+$/.test(segment) ? "[n]" : segment))
+      .join(".") as DeepKeys<TFormValues>;
+    const validator = this.validators[cause][validatorKey];
+
     if (validator == null) return [];
 
     return transformErrors(field, cause, validator({ value, form: this }));
@@ -167,7 +194,11 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
     cause: ValidationCause,
     options: ValidateSyncOptions = {},
   ) => {
-    const { shouldBlur = false, shouldTouch = true, shouldDirty = false } = options;
+    const {
+      shouldBlur = false,
+      shouldTouch = true,
+      shouldDirty = false,
+    } = options;
     const errors = this._validateSync(field, cause, {
       shouldBlur,
       shouldTouch,
@@ -259,7 +290,10 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
     return errors;
   };
 
-  scheduleAsyncValidation = (field: DeepKeys<TFormValues>, cause: ValidationCause) => {
+  scheduleAsyncValidation = (
+    field: DeepKeys<TFormValues>,
+    cause: ValidationCause,
+  ) => {
     let timeoutId = this.timeoutIdMaps[cause].get(field);
 
     if (timeoutId !== undefined) {
@@ -389,7 +423,10 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
     field: TField,
     updater: Updater<FieldMeta>,
   ) => {
-    const newMeta = typeof updater === "function" ? updater(this.getFieldMeta(field)) : updater;
+    const newMeta =
+      typeof updater === "function"
+        ? updater(this.getFieldMeta(field))
+        : updater;
 
     this.updateAndNotifyField(field, {
       meta: newMeta,
@@ -423,7 +460,10 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
       FieldState<TFormValues, DeepKeys<TFormValues>>
     >();
 
-    for (const field of Object.keys(this.validators.change) as DeepKeys<TFormValues>[]) {
+    const updateField = (
+      field: DeepKeys<TFormValues>,
+      cause: ValidationCause,
+    ) => {
       const update = updateMap.get(field) || this.getFieldState(field);
 
       if (!update.meta.isTouched) {
@@ -433,42 +473,36 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
         };
       }
 
-      const errors = this._runSyncValidator("change", field);
+      const errors = this._runSyncValidator(cause, field);
 
       if (errors.length > 0) {
         isValid = false;
 
         update.errorMap = {
           ...update.errorMap,
-          change: errors,
+          [cause]: errors,
         };
       }
 
       updateMap.set(field, update);
+    };
+
+    for (const field of keys(this.validators.change)) {
+      for (const subField of parseWildcardDeepKeys<TFormValues>(
+        field,
+        this._values as AnyObject,
+      )) {
+        updateField(subField, "change");
+      }
     }
 
-    for (const field of Object.keys(this.validators.blur) as DeepKeys<TFormValues>[]) {
-      const update = updateMap.get(field) || this.getFieldState(field);
-
-      if (!update.meta.isTouched) {
-        update.meta = {
-          ...update.meta,
-          isTouched: true,
-        };
+    for (const field of keys(this.validators.blur)) {
+      for (const subField of parseWildcardDeepKeys<TFormValues>(
+        field,
+        this._values as AnyObject,
+      )) {
+        updateField(subField, "blur");
       }
-
-      const errors = this._runSyncValidator("blur", field);
-
-      if (errors.length > 0) {
-        isValid = false;
-
-        update.errorMap = {
-          ...update.errorMap,
-          blur: errors,
-        };
-      }
-
-      updateMap.set(field, update);
     }
 
     for (const [field, update] of updateMap.entries()) {
@@ -520,7 +554,9 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
     this.fieldMetaMap.clear();
     this.fieldErrorMap.clear();
 
-    const values = cache((field: DeepKeys<TFormValues>) => this.getFieldValue(field));
+    const values = cache((field: DeepKeys<TFormValues>) =>
+      this.getFieldValue(field),
+    );
 
     for (const [field, subject] of this.fieldSubjects.entries()) {
       subject.next({
