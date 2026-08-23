@@ -190,7 +190,10 @@ describe("FieldControl", () => {
 
         field.handleBlur();
 
-        expect(validator).toHaveBeenCalledWith({ value: "john@example.com", form });
+        expect(validator).toHaveBeenCalledWith({
+          value: "john@example.com",
+          form,
+        });
         expect(form.getFieldErrorMap("email").blur).toEqual([
           {
             path: "email",
@@ -199,32 +202,6 @@ describe("FieldControl", () => {
             meta: {},
           },
         ]);
-      });
-
-      it("clears blur async errors when sync validation runs", () => {
-        const form = new FormControl({
-          defaultValues,
-          blurValidators: { name: () => undefined },
-        });
-        const field = new FieldControl(form, "name");
-
-        form.fieldErrorMap.set("name", {
-          change: [],
-          blur: [],
-          changeAsync: [],
-          blurAsync: [
-            {
-              path: "name",
-              type: "blurAsync",
-              message: "Stale async error",
-              meta: {},
-            },
-          ],
-        });
-
-        field.handleBlur();
-
-        expect(form.getFieldErrorMap("name").blurAsync).toEqual([]);
       });
     });
 

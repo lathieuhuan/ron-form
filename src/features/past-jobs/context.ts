@@ -38,9 +38,7 @@ export const useFormOptions: UseFormOptions<PastJobsFormValues> = {
   blurAsyncValidators: {
     "pastJobs.[n].startYear": async ({ value }) => {
       await delay(500);
-      return value == null || value < 2021
-        ? null
-        : "Start year must be before 2021";
+      return value == null || value < 2021 ? null : "Start year must be before 2021";
     },
   },
   onSubmit: ({ values }) => {

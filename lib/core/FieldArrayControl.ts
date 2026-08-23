@@ -1,12 +1,6 @@
 import { DEFAULT_CHANGE_CAUSE } from "./constants";
 import type { FormControl } from "./FormControl";
-import type {
-  AnyObject,
-  ArrayUpdateOptions,
-  DeepItemValue,
-  DeepKeys,
-  DeepValue,
-} from "./types";
+import type { AnyObject, ArrayUpdateOptions, DeepItemValue, DeepKeys, DeepValue } from "./types";
 import { clone } from "./utils/clone";
 import { collectFieldPaths } from "./utils/collectFieldPaths";
 import { get, set } from "./utils/object";
@@ -140,22 +134,13 @@ export class FieldArrayControl<
       ...currentValue.slice(insertIndex),
     ];
 
-    return this.update(
-      arrayValue,
-      currentValue,
-      `${name}.${insertIndex}`,
-      value,
-      options,
-    );
+    return this.update(arrayValue, currentValue, `${name}.${insertIndex}`, value, options);
   };
 
   /**
    * @public
    */
-  remove = (
-    index: number,
-    options: ArrayUpdateOptions = {},
-  ): TItemValue[] | null => {
+  remove = (index: number, options: ArrayUpdateOptions = {}): TItemValue[] | null => {
     const { name } = this;
     const currentValue = this.resolvedValue;
 
@@ -168,17 +153,8 @@ export class FieldArrayControl<
     }
 
     const removedItem = currentValue[index];
-    const newValue = [
-      ...currentValue.slice(0, index),
-      ...currentValue.slice(index + 1),
-    ];
+    const newValue = [...currentValue.slice(0, index), ...currentValue.slice(index + 1)];
 
-    return this.update(
-      newValue,
-      currentValue,
-      `${name}.${index}`,
-      removedItem,
-      options,
-    );
+    return this.update(newValue, currentValue, `${name}.${index}`, removedItem, options);
   };
 }

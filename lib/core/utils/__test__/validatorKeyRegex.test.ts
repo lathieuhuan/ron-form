@@ -40,7 +40,7 @@ describe("validatorKeyRegex", () => {
     const regex2 = validatorKeyRegex("a.1.b.4");
     expect(regex2.test("a.1.b.2")).toBe(false);
     expect(regex2.test("a.3.b.4")).toBe(false);
-  })
+  });
 
   it("should not match extended paths", () => {
     const regex1 = validatorKeyRegex("a.1.b");
