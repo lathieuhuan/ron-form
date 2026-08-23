@@ -2,6 +2,7 @@ import { useFieldValue } from "@lib/react";
 import { Button } from "@src/components/Button";
 import { FormField } from "@src/components/form";
 import { Input } from "@src/components/Input";
+import { RenderIndicator } from "@src/components/RenderIndicator";
 import { Select } from "@src/components/Select";
 import { renderInputField, renderSelectField } from "@src/utils/form.utils";
 import { CITY_OPTIONS, DISTRICT_OPTIONS, WARD_OPTIONS } from "./constants";
@@ -13,6 +14,11 @@ export function PersonalInfoForm() {
 
   const cityValue = useFieldValue({
     name: "address.city",
+    form,
+  });
+
+  const address = useFieldValue({
+    name: "address",
     form,
   });
 
@@ -57,17 +63,19 @@ export function PersonalInfoForm() {
 
         <Field name="address.district">
           {renderSelectField(({ fieldProps, selectProps }) => (
-            <FormField label="District" {...fieldProps}>
-              <Select
-                options={DISTRICT_OPTIONS}
-                disabled={!cityValue}
-                {...selectProps}
-                onChange={(value) => {
-                  form.setFieldValue("address.ward", "");
-                  selectProps.onChange(value);
-                }}
-              />
-            </FormField>
+            <RenderIndicator>
+              <FormField label="District" {...fieldProps}>
+                <Select
+                  options={DISTRICT_OPTIONS}
+                  disabled={!cityValue}
+                  {...selectProps}
+                  onChange={(value) => {
+                    form.setFieldValue("address.ward", "");
+                    selectProps.onChange(value);
+                  }}
+                />
+              </FormField>
+            </RenderIndicator>
           ))}
         </Field>
 
@@ -90,6 +98,15 @@ export function PersonalInfoForm() {
             </FormField>
           ))}
         </Field>
+
+        <div className="col-span-2">
+          <span className="font-medium">Address: </span>
+          <span>
+            {[address.street, address.ward, address.district, address.city]
+              .filter(Boolean)
+              .join(", ")}
+          </span>
+        </div>
       </div>
 
       <div className="flex justify-end gap-2">
