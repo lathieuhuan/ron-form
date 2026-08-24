@@ -21,4 +21,8 @@ export interface FieldArrayApi<
   insert(value: TItemValue, index?: number, options?: ArrayUpdateOptions): TItemValue[] | null;
 
   remove(index: number, options?: ArrayUpdateOptions): TItemValue[] | null;
+
+  move(fromIndex: number, toIndex: number, options?: ArrayUpdateOptions): TItemValue[] | null;
+
+  swap(indexA: number, indexB: number, options?: ArrayUpdateOptions): TItemValue[] | null;
 }
