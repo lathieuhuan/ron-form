@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_CHANGE_CAUSE } from "../constants";
+import { DEFAULT_CHANGE_CAUSE, DEFAULT_META } from "../constants";
 import { FieldArrayControl } from "../FieldArrayControl";
 import { FormControl } from "../FormControl";
 import * as objectUtils from "../utils/object";
@@ -69,14 +69,18 @@ describe("FieldArrayControl", () => {
 
       (form._values as { tags: string[] | null }).tags = null;
 
-      const nullResult = fieldArray.insert("first", undefined, { dontValidate: true });
+      const nullResult = fieldArray.insert("first", undefined, {
+        dontValidate: true,
+      });
 
       expect(nullResult).toEqual(["first"]);
       expect(form.getFieldValue("tags")).toEqual(["first"]);
 
       (form._values as { tags: string[] | undefined }).tags = undefined;
 
-      const undefinedResult = fieldArray.insert("second", undefined, { dontValidate: true });
+      const undefinedResult = fieldArray.insert("second", undefined, {
+        dontValidate: true,
+      });
 
       expect(undefinedResult).toEqual(["second"]);
       expect(form.getFieldValue("tags")).toEqual(["second"]);
@@ -86,7 +90,9 @@ describe("FieldArrayControl", () => {
       const form = new FormControl({ defaultValues });
       const fieldArray = new FieldArrayControl("notArray", form);
 
-      const result = fieldArray.insert("value" as never, undefined, { dontValidate: true });
+      const result = fieldArray.insert("value" as never, undefined, {
+        dontValidate: true,
+      });
 
       expect(result).toBeNull();
       expect(form.getFieldValue("notArray")).toBe("");
@@ -162,6 +168,7 @@ describe("FieldArrayControl", () => {
       fieldArray.insert("a");
 
       expect(form.getFieldMeta("tags")).toEqual({
+        ...DEFAULT_META,
         isBlurred: false,
         isTouched: true,
         isDirty: true,
@@ -409,6 +416,7 @@ describe("FieldArrayControl", () => {
       fieldArray.remove(0);
 
       expect(form.getFieldMeta("tags")).toEqual({
+        ...DEFAULT_META,
         isBlurred: false,
         isTouched: true,
         isDirty: true,
@@ -661,6 +669,7 @@ describe("FieldArrayControl", () => {
       fieldArray.swap(0, 1);
 
       expect(form.getFieldMeta("tags")).toEqual({
+        ...DEFAULT_META,
         isBlurred: false,
         isTouched: true,
         isDirty: true,
@@ -929,6 +938,7 @@ describe("FieldArrayControl", () => {
       fieldArray.move(0, 2);
 
       expect(form.getFieldMeta("tags")).toEqual({
+        ...DEFAULT_META,
         isBlurred: false,
         isTouched: true,
         isDirty: true,
