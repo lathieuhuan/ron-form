@@ -1,8 +1,7 @@
-import { FormApi } from "@lib/core";
-import { Form, FormMeta, RegisterFormValues } from "./context";
-
+import type { FormApi } from "@lib/core";
 import { FieldSupervisor, FormSupervisor, WatchSection } from "@src/lib/form-supervisor";
 import { USED_EMAIL, USED_USERNAME } from "./constants";
+import { Form, FormMeta, type RegisterFormValues } from "./context";
 
 export function Layout(props: { form: FormApi<RegisterFormValues>; children: React.ReactNode }) {
   return (

@@ -1,6 +1,5 @@
-import { HTMLAttributes, LabelHTMLAttributes } from "react";
-
 import { cn } from "@src/utils";
+import type { HTMLAttributes, LabelHTMLAttributes } from "react";
 
 type FieldLabelProps = Pick<
   LabelHTMLAttributes<HTMLLabelElement>,

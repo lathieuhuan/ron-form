@@ -1,7 +1,6 @@
-import type { FormControl } from "./FormControl";
-import type { AnyObject, ArrayUpdateOptions, DeepKeys, DeepItemValue, DeepValue } from "./types";
-
 import { DEFAULT_CHANGE_CAUSE } from "./constants";
+import type { FormControl } from "./FormControl";
+import type { AnyObject, ArrayUpdateOptions, DeepItemValue, DeepKeys, DeepValue } from "./types";
 import { clone } from "./utils/clone";
 import { collectFieldPaths, get, set } from "./utils/object";
 

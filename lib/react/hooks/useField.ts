@@ -1,10 +1,8 @@
-import { useEffect, useState } from "react";
-
 import type { DeepKeys, FieldError, FieldState, FormControl } from "@lib/core";
+import { ERROR_CAUSES, FieldControl } from "@lib/core";
+import { useEffect, useState } from "react";
 import type { UseFormFieldProps } from "../createContexts";
 import type { ReactFieldStrictApi } from "../types";
-
-import { ERROR_CAUSES, FieldControl } from "@lib/core";
 
 export function useField<TFormValues, TKey extends DeepKeys<TFormValues>>({
   name,
@@ -17,6 +15,7 @@ export function useField<TFormValues, TKey extends DeepKeys<TFormValues>>({
     return form.getFieldState(name);
   });
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional
   useEffect(() => {
     let newApi = api;
 
@@ -34,7 +33,6 @@ export function useField<TFormValues, TKey extends DeepKeys<TFormValues>>({
     }
 
     return form.subscribeField(name, setState);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form, name]);
 
   return {

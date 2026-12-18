@@ -1,9 +1,8 @@
+import { Button } from "@src/components/Button";
+import { FormField } from "@src/components/form";
+import { Input } from "@src/components/Input";
 import { renderInputField } from "@src/utils/form.utils";
 import { Field, useForm, useFormOptions } from "./context";
-
-import { Button } from "@src/components/Button";
-import { Input } from "@src/components/Input";
-import { FormField } from "@src/components/form";
 import { Layout } from "./Layout";
 
 export function RegisterForm() {

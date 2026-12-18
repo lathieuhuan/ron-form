@@ -1,7 +1,7 @@
-import { FormApi } from "@lib/core";
+import type { FormApi } from "@lib/core";
 import { Button } from "@src/components/Button";
 import { VALID_CITIZEN_ID } from "./constants";
-import { PersonalInfoFormValues } from "./context";
+import type { PersonalInfoFormValues } from "./context";
 
 type TryoutConfig = {
   label: string;

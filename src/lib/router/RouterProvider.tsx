@@ -1,6 +1,5 @@
+import type { Route } from "@src/types";
 import { useEffect, useState } from "react";
-
-import { Route } from "@src/types";
 import { RouterContext } from "./context";
 import { NotFound } from "./NotFound";
 

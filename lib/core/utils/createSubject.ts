@@ -1,4 +1,4 @@
-import { Noop } from "../types";
+import type { Noop } from "../types";
 import { isFunction } from "./isFunction";
 
 export type Observer<T> = (value: T) => void;

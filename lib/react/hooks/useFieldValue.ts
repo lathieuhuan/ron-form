@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
-
 import type { DeepKeys, DeepValue, FormApi } from "@lib/core";
+import { useEffect, useState } from "react";
 
 export interface UseFieldValueProps<TFormValues, TKey extends DeepKeys<TFormValues>> {
   name: TKey;

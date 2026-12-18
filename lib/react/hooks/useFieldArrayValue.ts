@@ -1,5 +1,5 @@
-import { DeepItemValue, DeepKeys, FormApi } from "@lib/core";
-import { DependencyList, useEffect, useState } from "react";
+import type { DeepItemValue, DeepKeys, FormApi } from "@lib/core";
+import { type DependencyList, useEffect, useState } from "react";
 
 export type CompareFunction<TFormValues, TKey extends DeepKeys<TFormValues>> = (
   newItem: DeepItemValue<TFormValues, TKey>,
@@ -28,23 +28,20 @@ export function useFieldArrayValue<TFormValues, TKey extends DeepKeys<TFormValue
     () => form.getFieldValue(name) as DeepItemValue<TFormValues, TKey>[],
   );
 
-  useEffect(
-    () => {
-      return form.subscribeFieldValue(name, (data) => {
-        const value = data.value as DeepItemValue<TFormValues, TKey>[];
-        const oldValue = data.oldValue as DeepItemValue<TFormValues, TKey>[];
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional
+  useEffect(() => {
+    return form.subscribeFieldValue(name, (data) => {
+      const value = data.value as DeepItemValue<TFormValues, TKey>[];
+      const oldValue = data.oldValue as DeepItemValue<TFormValues, TKey>[];
 
-        if (
-          value.length !== oldValue.length ||
-          value.some((item, index) => !compare(item, oldValue[index], index, value, oldValue))
-        ) {
-          setValue(value);
-        }
-      });
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [form, name, ...deps],
-  );
+      if (
+        value.length !== oldValue.length ||
+        value.some((item, index) => !compare(item, oldValue[index], index, value, oldValue))
+      ) {
+        setValue(value);
+      }
+    });
+  }, [form, name, ...deps]);
 
   return value;
 }

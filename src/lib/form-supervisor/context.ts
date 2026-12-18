@@ -1,4 +1,4 @@
-import { DeepKeys, FormApi } from "@lib/core";
+import type { DeepKeys, FormApi } from "@lib/core";
 import { createContext, useContext } from "react";
 
 export interface FormSupervisorContextValue<TFormValues> {

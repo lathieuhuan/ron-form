@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ComponentProps, useEffect, useRef } from "react";
+import { type ComponentProps, useEffect, useRef } from "react";
 
 export function RenderIndicator(props: Omit<ComponentProps<"div">, "style">) {
   const elRef = useRef<HTMLDivElement>(null);
@@ -42,7 +42,7 @@ const renderCounter = (el: HTMLDivElement) => {
   const currentCount = (el: HTMLDivElement) => {
     const count = Number(el.dataset.renderCount || "0");
 
-    if (isNaN(count)) {
+    if (Number.isNaN(count)) {
       throw new Error(`Invalid render count ${count}`);
     }
 

@@ -1,4 +1,4 @@
-import { createContext, FunctionComponent } from "react";
+import { createContext, type FunctionComponent } from "react";
 
 export const RouterContext = createContext<{
   location: Location;

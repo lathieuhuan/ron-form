@@ -1,5 +1,5 @@
-import type { DeepKeys, DeepValue } from "./key-value";
 import type { ChangeCause } from "./form-api";
+import type { DeepKeys, DeepValue } from "./key-value";
 
 export type ArrayChangeData<TFormValues, TField extends DeepKeys<TFormValues>> = {
   value: DeepValue<TFormValues, TField>;

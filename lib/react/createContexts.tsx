@@ -1,10 +1,15 @@
 import type { DeepKeys, FormApi, FormMeta } from "@lib/core";
-import type { ReactFieldStrictApi } from "./types";
-
 import { FormControl } from "@lib/core";
-import { createContext, ReactElement, ReactNode, useContext, useSyncExternalStore } from "react";
+import {
+  createContext,
+  type ReactElement,
+  type ReactNode,
+  useContext,
+  useSyncExternalStore,
+} from "react";
 import { useForm } from "./hooks";
 import { useField } from "./hooks/useField";
+import type { ReactFieldStrictApi } from "./types";
 
 export interface UseFormFieldProps<TFormValues, TKey extends DeepKeys<TFormValues>> {
   name: TKey;

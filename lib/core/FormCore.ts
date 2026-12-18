@@ -1,3 +1,6 @@
+import { DEFAULT_ERROR_MAP, DEFAULT_META } from "./constants";
+import { FormMetaControl } from "./FormMetaControl";
+import { RunningValidatorMap } from "./RunningValidatorMap";
 import type {
   AnyObject,
   AsyncValidatorMap,
@@ -11,12 +14,8 @@ import type {
   ValidationCause,
   ValidatorMap,
 } from "./types";
-
-import { DEFAULT_ERROR_MAP, DEFAULT_META } from "./constants";
-import { FormMetaControl } from "./FormMetaControl";
-import { RunningValidatorMap } from "./RunningValidatorMap";
 import { clone } from "./utils/clone";
-import { createSubject, Observer, Subject } from "./utils/createSubject";
+import { createSubject, type Observer, type Subject } from "./utils/createSubject";
 import { get } from "./utils/object";
 
 type FieldSubjects<TFormValues, TKey extends DeepKeys<TFormValues>> = Map<

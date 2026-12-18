@@ -1,4 +1,4 @@
-import { createContexts, UseFormOptions } from "@lib/react";
+import { createContexts, type UseFormOptions } from "@lib/react";
 import { getAddressByCitizenId } from "./services";
 
 export interface PersonalInfoFormValues {

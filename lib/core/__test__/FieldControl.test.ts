@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, test, vi } from "vitest";
 import { FieldControl } from "../FieldControl";
 import { FormControl } from "../FormControl";
+import type { FieldMeta } from "../types";
 import { delay } from "../utils/delay";
-import { FieldMeta } from "../types";
 
 const defaultValues = {
   name: "John",

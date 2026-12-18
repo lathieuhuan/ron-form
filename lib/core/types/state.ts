@@ -1,5 +1,5 @@
-import type { FieldErrors } from "./validation";
 import type { DeepKeys, DeepValue } from "./key-value";
+import type { FieldErrors } from "./validation";
 
 export interface FieldMeta {
   /** user has blurred the field */

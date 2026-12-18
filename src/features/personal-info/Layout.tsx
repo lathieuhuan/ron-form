@@ -1,8 +1,7 @@
-import { FormApi } from "@lib/core";
-import { Form, FormMeta, PersonalInfoFormValues } from "./context";
-
+import type { FormApi } from "@lib/core";
 import { FieldSupervisor, FormSupervisor, WatchSection } from "@src/lib/form-supervisor";
 import { ApiTryout } from "./ApiTryout";
+import { Form, FormMeta, type PersonalInfoFormValues } from "./context";
 
 export function Layout({
   form,

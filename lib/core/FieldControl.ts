@@ -48,7 +48,7 @@ export class FieldControl<TFormValues, TField extends DeepKeys<TFormValues>> {
     }
 
     // Clear blur async errors if any
-    if (errorMap.blurAsync != null && errorMap.blurAsync.length) {
+    if (errorMap.blurAsync?.length) {
       errorMap = {
         ...errorMap,
         blurAsync: [],

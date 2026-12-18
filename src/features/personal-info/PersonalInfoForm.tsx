@@ -1,12 +1,11 @@
 import { useFieldValue } from "@lib/react";
+import { Button } from "@src/components/Button";
+import { FormField } from "@src/components/form";
+import { Input } from "@src/components/Input";
+import { Select } from "@src/components/Select";
 import { renderInputField, renderSelectField } from "@src/utils/form.utils";
 import { CITY_OPTIONS, DISTRICT_OPTIONS, WARD_OPTIONS } from "./constants";
 import { Field, useForm, useFormOptions } from "./context";
-
-import { Button } from "@src/components/Button";
-import { Input } from "@src/components/Input";
-import { Select } from "@src/components/Select";
-import { FormField } from "@src/components/form";
 import { Layout } from "./Layout";
 
 export function PersonalInfoForm() {

@@ -1,6 +1,5 @@
-import type { ChangeEvent, ComponentProps } from "react";
-
 import { cn } from "@src/utils";
+import type { ChangeEvent, ComponentProps } from "react";
 
 export interface InputProps extends Omit<ComponentProps<"input">, "value" | "onChange"> {
   value?: string | null;

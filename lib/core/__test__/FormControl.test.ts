@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { FormControl } from "../FormControl";
 import { DEFAULT_CHANGE_CAUSE, DEFAULT_FORM_META, DEFAULT_META } from "../constants";
+import { FormControl } from "../FormControl";
 
 const defaultValues = {
   name: "",

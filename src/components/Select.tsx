@@ -1,9 +1,7 @@
 import * as SelectPrimitive from "@radix-ui/react-select";
-import { CheckIcon, ChevronDownIcon, ChevronUpIcon, XIcon } from "lucide-react";
-import type { ComponentProps } from "react";
-import { AriaAttributes } from "react";
-
 import { cn } from "@src/utils";
+import { CheckIcon, ChevronDownIcon, ChevronUpIcon, XIcon } from "lucide-react";
+import type { AriaAttributes, ComponentProps } from "react";
 
 function SelectContainer({ ...props }: ComponentProps<typeof SelectPrimitive.Root>) {
   return <SelectPrimitive.Root data-slot="select" {...props} />;

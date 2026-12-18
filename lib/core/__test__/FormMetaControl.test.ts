@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { FormMetaControl } from "../FormMetaControl";
 import { DEFAULT_META } from "../constants";
+import { FormMetaControl } from "../FormMetaControl";
 
 describe("FormMetaControl", () => {
   describe("constructor", () => {

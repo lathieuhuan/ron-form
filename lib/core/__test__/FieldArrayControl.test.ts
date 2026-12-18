@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_CHANGE_CAUSE } from "../constants";
 import { FieldArrayControl } from "../FieldArrayControl";
 import { FormControl } from "../FormControl";
-import { DEFAULT_CHANGE_CAUSE } from "../constants";
 import * as objectUtils from "../utils/object";
 
 type FormValues = {
@@ -396,11 +396,9 @@ describe("FieldArrayControl", () => {
       });
       const fieldArray = new FieldArrayControl("contacts", form);
 
-      form.setFieldValue(
-        "contacts",
-        [{ name: "Jane", email: "jane@example.com" }],
-        { dontValidate: true },
-      );
+      form.setFieldValue("contacts", [{ name: "Jane", email: "jane@example.com" }], {
+        dontValidate: true,
+      });
 
       fieldArray.remove(0, { dontValidate: true });
 

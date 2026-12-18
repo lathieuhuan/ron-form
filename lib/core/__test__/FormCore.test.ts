@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { FormCore } from "../FormCore";
 import { DEFAULT_ERROR_MAP, DEFAULT_META } from "../constants";
+import { FormCore } from "../FormCore";
 
 const defaultValues = {
   name: "John",

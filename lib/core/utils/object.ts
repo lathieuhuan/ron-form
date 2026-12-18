@@ -1,4 +1,4 @@
-import { AnyObject, DeepKeys } from "../types";
+import type { AnyObject, DeepKeys } from "../types";
 
 export function isObject(value: unknown): value is AnyObject {
   return typeof value === "object" && value !== null;

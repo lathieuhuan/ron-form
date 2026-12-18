@@ -25,7 +25,7 @@ export function InputNumber(props: InputNumberProps) {
   const handleChange = (value: string, e: ChangeEvent<HTMLInputElement>) => {
     const numberValue = Number(value);
 
-    if (isNaN(numberValue)) {
+    if (Number.isNaN(numberValue)) {
       return;
     }
 

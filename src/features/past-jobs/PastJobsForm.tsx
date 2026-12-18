@@ -1,15 +1,13 @@
-import { useMemo, useRef } from "react";
-
 import { fieldArray, useFieldArrayValue } from "@lib/react";
-import { renderInputField, selectFieldProps } from "@src/utils/form.utils";
-import { DEFAULT_PAST_JOB_PROPS } from "./constants";
-import { Field, useForm, useFormOptions } from "./context";
-
 import { Button } from "@src/components/Button";
 import { FormField } from "@src/components/form";
 import { Input } from "@src/components/Input";
 import { InputNumber } from "@src/components/InputNumber";
 import { RenderIndicator } from "@src/components/RenderIndicator";
+import { renderInputField, selectFieldProps } from "@src/utils/form.utils";
+import { useMemo, useRef } from "react";
+import { DEFAULT_PAST_JOB_PROPS } from "./constants";
+import { Field, useForm, useFormOptions } from "./context";
 import { Layout } from "./Layout";
 
 export function PastJobsForm() {

@@ -1,5 +1,5 @@
 import { useLocation } from "@src/lib/router";
-import { Route } from "@src/types";
+import type { Route } from "@src/types";
 
 type SidebarProps = {
   items: Route[];

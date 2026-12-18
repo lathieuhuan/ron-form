@@ -1,4 +1,4 @@
-import { DeepKeys, FormApi } from "@lib/core";
+import type { DeepKeys, FormApi } from "@lib/core";
 import { useMemo, useState } from "react";
 import { FormSupervisorContext } from "./context";
 
