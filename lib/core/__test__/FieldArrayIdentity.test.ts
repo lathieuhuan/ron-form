@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_META } from "../constants";
 import { FieldArrayControl } from "../FieldArrayControl";
 import { FormControl } from "../FormControl";
-import { DEFAULT_META } from "../constants";
 
 // TOCHECK
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FormControl } from "../FormControl";
 import { DEFAULT_META } from "../constants";
-import { FieldError } from "../types";
+import { FormControl } from "../FormControl";
+import type { FieldError } from "../types";
 
 const defaultValues = {
   name: "John",

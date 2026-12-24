@@ -26,6 +26,7 @@ export function useFieldArrayValue<TFormValues, TKey extends DeepNames<TFormValu
 }: UseFieldArrayValueProps<TFormValues, TKey>) {
   const [value, setValue] = useState(() => form.getFieldValue(name));
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: ignore
   useEffect(() => {
     return form.subscribeFieldValue(name, (data) => {
       const { value, oldValue } = data;

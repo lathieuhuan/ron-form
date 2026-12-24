@@ -69,8 +69,7 @@ export type ObjectAccessor<
 > = TParent["name"] extends never ? `${TKey}` : `${TParent["name"]}.${TKey}`;
 
 type ObjectValue<TParent extends AnyDeepNameAndValue, T, TKey extends AllObjectNames<T>> =
-  | T[TKey]
-  | Nullable<TParent["value"]>;
+  T[TKey] | Nullable<TParent["value"]>;
 
 export interface ObjectDeepNameAndValue<
   in out TParent extends AnyDeepNameAndValue,

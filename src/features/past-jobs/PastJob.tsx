@@ -1,10 +1,9 @@
-import { TrashIcon } from "lucide-react";
-
 import { Button } from "@src/components/Button";
 import { FormField } from "@src/components/form/FormField";
 import { Input } from "@src/components/Input";
 import { InputNumber } from "@src/components/InputNumber";
 import { renderInputField } from "@src/utils/form.utils";
+import { TrashIcon } from "lucide-react";
 import { Field } from "./context";
 
 export function PastJob({ index, onRemove }: { index: number; onRemove: () => void }) {

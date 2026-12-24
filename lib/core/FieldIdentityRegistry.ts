@@ -135,9 +135,16 @@ export class FieldIdentityRegistry<TFormValues> {
     fallbackLength?: number,
   ): FieldId | null {
     const value = get(values as AnyObject, path);
+    let length: number;
 
-    if (!Array.isArray(value) && fallbackLength === undefined) {
+    if (Array.isArray(value)) {
+      length = value.length;
+    } //
+    else if (fallbackLength === undefined) {
       return null;
+    } //
+    else {
+      length = fallbackLength;
     }
 
     const key = this.toFieldId(path, values);
@@ -146,7 +153,7 @@ export class FieldIdentityRegistry<TFormValues> {
       return null;
     }
 
-    this.ensureItemIds(key, Array.isArray(value) ? value.length : fallbackLength!);
+    this.ensureItemIds(key, length);
 
     return key;
   }

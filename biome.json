@@ -46,7 +46,8 @@
       "suspicious": {
         "noExplicitAny": "off",
         "noArrayIndexKey": "off",
-        "noTsIgnore": "warn"
+        "noTsIgnore": "warn",
+        "useIterableCallbackReturn": "off"
       }
     }
   },

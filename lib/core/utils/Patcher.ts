@@ -1,4 +1,4 @@
-import { Updater } from "../types";
+import type { Updater } from "../types";
 import { update } from "./object";
 
 const isUpdateFn = <T, K = T>(updater: Updater<T, K>): updater is (prev: T) => K => {

@@ -23,9 +23,9 @@ import { clone } from "./utils/clone";
 import { collectFieldPaths } from "./utils/collectFieldPaths";
 import { createSubject, type Observer, type Subject } from "./utils/createSubject";
 import { entries, get, isPlainObject, keys, set, update } from "./utils/object";
+import { Patcher } from "./utils/Patcher";
 import { parseRawError } from "./utils/parseRawError";
 import { parseWildcardDeepNames } from "./utils/parseWildcardDeepNames";
-import { Patcher } from "./utils/Patcher";
 import { transformErrors } from "./utils/transformErrors";
 
 type ValueSubjects<TFormValues, TKey extends DeepNames<TFormValues>> = Map<
@@ -413,9 +413,9 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
     const notifiedFields = new Set<DeepNames<TFormValues>>(presentFields);
 
     if (replacesArray) {
-      collectFieldPaths(oldFieldValue, name, [name]).forEach((subField) =>
-        notifiedFields.add(subField as DeepNames<TFormValues>),
-      );
+      collectFieldPaths(oldFieldValue, name, [name]).forEach((subField) => {
+        notifiedFields.add(subField as DeepNames<TFormValues>);
+      });
 
       for (const subscribedField of [...this.fieldSubjects.keys(), ...this.valueSubjects.keys()]) {
         if (subscribedField === name || subscribedField.startsWith(`${name}.`)) {

@@ -13,10 +13,10 @@ describe("FieldIdentityRegistry", () => {
     expect(arrayId).not.toBeNull();
     expect(firstNameId).not.toBeNull();
 
-    registry.swap(arrayId!, 0, 1);
+    registry.swap(arrayId as string, 0, 1);
     [values.contacts[0], values.contacts[1]] = [values.contacts[1], values.contacts[0]];
 
-    expect(registry.toFieldKey(firstNameId!, values)).toBe("contacts.1.name");
+    expect(registry.toFieldKey(firstNameId as string, values)).toBe("contacts.1.name");
     expect(registry.toFieldId("contacts.1.name", values)).toBe(firstNameId);
   });
 
@@ -40,12 +40,12 @@ describe("FieldIdentityRegistry", () => {
     expect(nestedArrayId).not.toBeNull();
     expect(labelId).not.toBeNull();
 
-    registry.move(groupsId!, 0, 1);
+    registry.move(groupsId as string, 0, 1);
     const [group] = values.groups.splice(0, 1);
     values.groups.splice(1, 0, group);
 
-    expect(registry.toFieldKey(nestedArrayId!, values)).toBe("groups.1.tags");
-    expect(registry.toFieldKey(labelId!, values)).toBe("groups.1.tags.0.label");
+    expect(registry.toFieldKey(nestedArrayId as string, values)).toBe("groups.1.tags");
+    expect(registry.toFieldKey(labelId as string, values)).toBe("groups.1.tags.0.label");
   });
 
   it("invalidates removed item and nested array identities", () => {
@@ -61,11 +61,11 @@ describe("FieldIdentityRegistry", () => {
     const nestedArrayId = registry.prepareArray("groups.0.tags", values);
     const labelId = registry.toFieldId("groups.0.tags.0.label", values);
 
-    registry.remove(groupsId!, 0);
+    registry.remove(groupsId as string, 0);
     values.groups.splice(0, 1);
 
-    expect(registry.toFieldKey(nestedArrayId!, values)).toBeNull();
-    expect(registry.toFieldKey(labelId!, values)).toBeNull();
+    expect(registry.toFieldKey(nestedArrayId as string, values)).toBeNull();
+    expect(registry.toFieldKey(labelId as string, values)).toBeNull();
   });
 
   it("allocates fresh identities when an array is replaced", () => {
@@ -76,12 +76,12 @@ describe("FieldIdentityRegistry", () => {
     const arrayId = registry.prepareArray("contacts", values);
     const oldNameId = registry.toFieldId("contacts.0.name", values);
 
-    const removedKeys = registry.replace(arrayId!, 1);
+    const removedKeys = registry.replace(arrayId as string, 1);
     values.contacts = [{ name: "B" }];
     const newNameId = registry.toFieldId("contacts.0.name", values);
 
     expect(removedKeys).toHaveLength(1);
     expect(newNameId).not.toBe(oldNameId);
-    expect(registry.toFieldKey(oldNameId!, values)).toBeNull();
+    expect(registry.toFieldKey(oldNameId as string, values)).toBeNull();
   });
 });
