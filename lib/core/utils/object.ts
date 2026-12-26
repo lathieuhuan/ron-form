@@ -28,9 +28,9 @@ export function isShallowEqual(a: object, b: object) {
   return aKeys.every((key) => a[key] === b[key]);
 }
 
-export function get<T extends AnyObject>(obj: T, path: string, defaultValue: any = undefined) {
+export function get(obj: unknown, path: string, defaultValue: any = undefined) {
   const segments = path.split(".");
-  let current: unknown = obj;
+  let current = obj;
 
   for (let i = 0; i < segments.length; i++) {
     if (!isObject(current)) {

@@ -55,15 +55,15 @@ export class FieldArrayControl<
     mutation: ArrayIdentityMutation,
     options: ArrayUpdateOptions,
   ): TItemValue[] | null => {
-    const { form, name } = this;
+    const { form } = this;
     const oldValues = clone(form._values);
-    const arrayId = form.fieldIdRegistry.prepareArray(name, form._values, oldValue.length);
+    const arrayId = form.fieldIdRegistry.prepareArray(this.name, form._values, oldValue.length);
 
     if (arrayId == null) {
       return null;
     }
 
-    const success = set(form._values as AnyObject, name, newValue);
+    const success = set(form._values as AnyObject, this.name, newValue);
 
     if (!success) {
       return null;
@@ -75,7 +75,7 @@ export class FieldArrayControl<
     const notifiedNames = this.collectAffectedFields(oldValue, newValue, mutation);
 
     if (dontValidate) {
-      notifiedNames.add(name);
+      notifiedNames.add(this.name);
     }
 
     for (const name of notifiedNames) {
@@ -87,7 +87,7 @@ export class FieldArrayControl<
       });
       form.valueSubjects.get(name)?.next({
         value,
-        oldValue: get(oldValues as AnyObject, name),
+        oldValue: get(oldValues, name),
         form,
         cause,
       });
@@ -99,19 +99,19 @@ export class FieldArrayControl<
       return newValue;
     }
 
-    const validationSpec = form.validationSpec("change", name);
+    const validationSpec = form.validationSpec("change", this.name);
     const meta = form._validateSync(validationSpec, {
       shouldBlur: false,
       shouldTouch: true,
       shouldDirty: true,
     });
 
-    form.updateAndNotifyField(name, {
+    form.updateAndNotifyField(this.name, {
       value: newValue as DeepValue<TFormValues, TName>,
       meta,
     });
 
-    form.valueSubjects.get(name)?.next({
+    form.valueSubjects.get(this.name)?.next({
       value: newValue as DeepValue<TFormValues, TName>,
       oldValue: oldValue as DeepValue<TFormValues, TName>,
       form,
@@ -122,7 +122,7 @@ export class FieldArrayControl<
 
     // TODO add an option to validate async even if there are sync errors
     if (meta.errors.change.length === 0) {
-      form.scheduleAsyncValidation(form.asyncValidationSpec("change", name));
+      form.scheduleAsyncValidation(form.asyncValidationSpec("change", this.name));
     }
 
     return newValue;

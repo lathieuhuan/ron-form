@@ -3,7 +3,6 @@ import { type FieldId, FieldIdentityRegistry } from "./FieldIdentityRegistry";
 import { FormMetaControl } from "./FormMetaControl";
 import { RunningValidatorMap } from "./RunningValidatorMap";
 import type {
-  AnyObject,
   AsyncValidator,
   AsyncValidatorMap,
   DeepNames,
@@ -150,7 +149,7 @@ export class FormCore<TFormValues> {
   getFieldValue = <TName extends DeepNames<TFormValues>>(
     name: TName,
   ): DeepValue<TFormValues, TName> => {
-    return get(this._values as AnyObject, name);
+    return get(this._values, name);
   };
 
   /**

@@ -379,7 +379,7 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
       return false;
     }
 
-    const oldFieldValue = get(oldValues as AnyObject, name);
+    const oldFieldValue = get(oldValues, name);
     const replacesArray = Array.isArray(oldFieldValue) || Array.isArray(value);
     const arrayId = replacesArray
       ? this.fieldIdRegistry.prepareArray(
@@ -445,7 +445,7 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
         });
         this.valueSubjects.get(subField)?.next({
           value: subFieldValue,
-          oldValue: get(oldValues as AnyObject, subField),
+          oldValue: get(oldValues, subField),
           form: this,
           cause,
         });
@@ -479,7 +479,7 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
 
       this.valueSubjects.get(subField)?.next({
         value: subFieldValue,
-        oldValue: get(oldValues as AnyObject, subField),
+        oldValue: get(oldValues, subField),
         form: this,
         cause,
       });
@@ -506,7 +506,7 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
       });
       this.valueSubjects.get(notifiedField)?.next({
         value: subFieldValue,
-        oldValue: get(oldValues as AnyObject, notifiedField),
+        oldValue: get(oldValues, notifiedField),
         form: this,
         cause,
       });
@@ -684,7 +684,7 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
     for (const [name, subject] of this.valueSubjects.entries()) {
       subject.next({
         value: values.get(name),
-        oldValue: get(oldValues as AnyObject, name),
+        oldValue: get(oldValues, name),
         form: this,
         cause: DEFAULT_CHANGE_CAUSE,
       });

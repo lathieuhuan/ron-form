@@ -134,7 +134,7 @@ export class FieldIdentityRegistry<TFormValues> {
     values: TFormValues,
     fallbackLength?: number,
   ): FieldId | null {
-    const value = get(values as AnyObject, path);
+    const value = get(values, path);
     let length: number;
 
     if (Array.isArray(value)) {
