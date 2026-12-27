@@ -6,22 +6,24 @@ A TypeScript-first form state library with a framework-agnostic core and framewo
 
 ```
 lib/
-├── core/                   # Framework-agnostic form engine (TypeScript only)
-│   ├── FormCore            — values, field state, subscriptions
-│   ├── FormControl         — validation, submit, reset, value change subscriptions; extends FormCore
-│   ├── FieldControl        — per-field APIs (change/blur handlers...)
-│   ├── FieldArrayControl   — per-field APIs for array fields (insert, remove...)
-│   ├── FormMetaControl     — form-level meta with subscriptions; acts as a support for FormCore
-│   ├── RunningValidatorMap — tracks running async validation; acts as a support for FormCore
-│   └── types/              — interfaces for APIs, states, deep keys, validation...
-└── react/                # React bindings
-    ├── createContexts()  — typed Form, Field, FormMeta, hooks
-    └── hooks/            — useForm, useField, useFieldValue
+├── core/                      # Framework-agnostic form engine (TypeScript only)
+│   ├── FormCore               — values, field state, subscriptions
+│   ├── FormControl            — validation, submit, reset, value change subscriptions; extends FormCore
+│   ├── FieldControl           — per-field APIs (change/blur handlers...)
+│   ├── FieldArrayControl      — per-field APIs for array fields (insert, remove, move, swap)
+│   ├── FieldIdentityRegistry  — tracks stable array item identities for metadata & async validation
+│   ├── FormMetaControl        — form-level meta with subscriptions; acts as a support for FormCore
+│   ├── RunningValidatorMap    — tracks running async validation; acts as a support for FormCore
+│   └── types/                 — interfaces for APIs, states, deep/wildcard names, validation...
+└── react/                     # React bindings
+    ├── createContexts()       — typed Form, Field, FormMeta, hooks
+    ├── fieldArray()           — creates a FieldArrayControl adapter for an array field
+    └── hooks/                 — useForm, useField, useFieldValue, useFieldArrayValue
 ```
 
 ## Validation
 
-**Causes:** `change` and `blur`, each with sync and async variants.
+**Causes:** `change` and `blur`, each with sync and async variants. Array item validators use `[n]` wildcard paths (e.g., `items.[n].name`).
 
 **Validator API:**
 
@@ -59,3 +61,20 @@ interface FieldError<TKey> {
 
 - `validateSync(field, cause, options?)` — options: `shouldBlur`, `shouldTouch`, `shouldDirty`.
 - `validateAsync(field, cause)` — immediate async run (cancels pending debounce).
+
+## API Visibility Conventions
+
+Because TypeScript has no package-private (`internal`) modifier, visibility across `lib/` follows three tiers:
+
+| Tier             | Convention                      | Audience                                               |
+| ---------------- | ------------------------------- | ------------------------------------------------------ |
+| Public           | No prefix, typed via `*Api`     | External consumers (`FormApi`, `FieldArrayApi`, hooks) |
+| Library-internal | `_` prefix + `/** @internal */` | Sibling controls & adapters inside `lib/`              |
+| Class-private    | `private` keyword               | Only the declaring class                               |
+
+**Guidelines:**
+
+- **Public surface**: Expose public interfaces (e.g., `FormApi<TFormValues>`) at adapter boundaries rather than concrete control classes where possible, and keep control classes aligned with their interfaces (`implements FormApi<TFormValues>`).
+- **Library-internal (`_` + `@internal`)**: Use `_`-prefixed members for methods/properties shared across sibling classes (`FormCore`, `FormControl`, `FieldControl`, `FieldArrayControl`). Annotate them with `/** @internal */` so TypeScript strips them from emitted `dist/**/*.d.ts` declarations when `stripInternal: true` is enabled in `tsconfig.lib.json`.
+- **Encapsulate invariants**: Prefer calling a control's internal `_` helper methods rather than directly mutating another control's raw internal maps or state.
+- **Class-private (`private`)**: Use `private` for state and helpers that no other class in `lib/` needs to access.

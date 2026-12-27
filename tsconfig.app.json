@@ -28,5 +28,6 @@
       "@src/*": ["./src/*"]
     }
   },
-  "include": ["src", "lib"]
+  "include": ["src", "lib"],
+  "exclude": ["lib/**/*.test-d.ts", "lib/**/*.test-d.tsx"]
 }

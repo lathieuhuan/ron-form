@@ -27,7 +27,7 @@
     "check": "biome check .",
     "check:fix": "biome check --write .",
     "test": "vitest",
-    "test:type": "vitest --typecheck",
+    "test:type": "vitest --typecheck.only",
     "typecheck": "tsc --noEmit --skipLibCheck -p tsconfig.app.json",
     "preview": "vite preview"
   },

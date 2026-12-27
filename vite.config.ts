@@ -27,8 +27,7 @@ export default defineConfig({
   test: {
     root: "./",
     typecheck: {
-      exclude: ["src", "lib/react"],
-      include: ["lib/**/*.test-d.ts"],
+      include: ["lib/**/*.test-d.{ts,tsx}"],
       tsconfig: "tsconfig.vitest.json",
     },
   },

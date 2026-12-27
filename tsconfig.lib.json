@@ -12,5 +12,11 @@
     "paths": {}
   },
   "include": ["lib"],
-  "exclude": ["lib/**/__test__/**", "lib/**/*.test.ts", "lib/**/*.test-d.ts"]
+  "exclude": [
+    "lib/**/__test__/**",
+    "lib/**/*.test.ts",
+    "lib/**/*.test.tsx",
+    "lib/**/*.test-d.ts",
+    "lib/**/*.test-d.tsx"
+  ]
 }
