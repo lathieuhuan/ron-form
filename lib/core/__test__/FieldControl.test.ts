@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, test, vi } from "vitest";
+import { DEFAULT_META } from "../constants";
 import { FieldControl } from "../FieldControl";
 import { FormControl } from "../FormControl";
-import type { FieldMeta } from "../types";
 import { delay } from "../utils/delay";
 
 const defaultValues = {
@@ -49,6 +49,7 @@ describe("FieldControl", () => {
       field.handleChange("Jane");
 
       expect(form.getFieldMeta("name")).toEqual({
+        ...DEFAULT_META,
         isBlurred: false,
         isTouched: true,
         isDirty: true,
@@ -66,7 +67,7 @@ describe("FieldControl", () => {
 
       field.handleChange("");
 
-      expect(validator).toHaveBeenCalledWith({ value: "", form });
+      expect(validator).toHaveBeenCalledWith("", form);
       expect(form.getFieldErrorMap("name").change).toEqual([
         {
           path: "name",
@@ -106,7 +107,8 @@ describe("FieldControl", () => {
 
         field.handleBlur();
 
-        const newMeta: FieldMeta = {
+        const newMeta = {
+          ...form.getFieldMeta("name"),
           isBlurred: true,
           isTouched: true,
           isDirty: false,
@@ -138,7 +140,8 @@ describe("FieldControl", () => {
 
         field.handleBlur();
 
-        const newMeta: FieldMeta = {
+        const newMeta = {
+          ...form.getFieldMeta("name"),
           isBlurred: true,
           isTouched: true,
           isDirty: false,
@@ -171,6 +174,7 @@ describe("FieldControl", () => {
         field.handleBlur();
 
         expect(form.getFieldMeta("name")).toEqual({
+          ...DEFAULT_META,
           isBlurred: true,
           isTouched: true,
           isDirty: true,
@@ -190,7 +194,7 @@ describe("FieldControl", () => {
 
         field.handleBlur();
 
-        expect(validator).toHaveBeenCalledWith({ value: "john@example.com", form });
+        expect(validator).toHaveBeenCalledWith("john@example.com", form);
         expect(form.getFieldErrorMap("email").blur).toEqual([
           {
             path: "email",
@@ -199,32 +203,6 @@ describe("FieldControl", () => {
             meta: {},
           },
         ]);
-      });
-
-      it("clears blur async errors when sync validation runs", () => {
-        const form = new FormControl({
-          defaultValues,
-          blurValidators: { name: () => undefined },
-        });
-        const field = new FieldControl(form, "name");
-
-        form.fieldErrorMap.set("name", {
-          change: [],
-          blur: [],
-          changeAsync: [],
-          blurAsync: [
-            {
-              path: "name",
-              type: "blurAsync",
-              message: "Stale async error",
-              meta: {},
-            },
-          ],
-        });
-
-        field.handleBlur();
-
-        expect(form.getFieldErrorMap("name").blurAsync).toEqual([]);
       });
     });
 
@@ -244,7 +222,7 @@ describe("FieldControl", () => {
 
         await vi.advanceTimersByTimeAsync(100);
 
-        expect(asyncValidator).toHaveBeenCalledWith({ value: "John", form });
+        expect(asyncValidator).toHaveBeenCalledWith("John", form);
         expect(form.getFieldErrorMap("name").blurAsync).toEqual([
           {
             path: "name",

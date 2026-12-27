@@ -1,10 +1,11 @@
-import { DEFAULT_ERROR_MAP, DEFAULT_META } from "./constants";
+import { DEFAULT_META, ERROR_CAUSES } from "./constants";
+import { type FieldId, FieldIdentityRegistry } from "./FieldIdentityRegistry";
 import { FormMetaControl } from "./FormMetaControl";
 import { RunningValidatorMap } from "./RunningValidatorMap";
 import type {
-  AnyObject,
+  AsyncValidator,
   AsyncValidatorMap,
-  DeepKeys,
+  DeepNames,
   DeepValue,
   FieldErrors,
   FieldMeta,
@@ -12,23 +13,41 @@ import type {
   FormAsyncValidators,
   FormValidators,
   ValidationCause,
+  Validator,
   ValidatorMap,
 } from "./types";
 import { clone } from "./utils/clone";
 import { createSubject, type Observer, type Subject } from "./utils/createSubject";
 import { get } from "./utils/object";
+import { toWildCardDeepName } from "./utils/toWildCardDeepName";
 
-type FieldSubjects<TFormValues, TKey extends DeepKeys<TFormValues>> = Map<
+type FieldSubjects<TFormValues, TKey extends DeepNames<TFormValues>> = Map<
   TKey,
   Subject<FieldState<TFormValues, TKey>>
 >;
 
-type TimeoutIDMapByCause<TFormValues> = {
-  [key in ValidationCause]: Map<DeepKeys<TFormValues>, NodeJS.Timeout>;
+type TimeoutIdMapByCause = {
+  [key in ValidationCause]: Map<FieldId, NodeJS.Timeout>;
 };
 
-type AbortControllerMapByCause<TFormValues> = {
-  [key in ValidationCause]: Map<DeepKeys<TFormValues>, AbortController>;
+type AbortControllerMapByCause = {
+  [key in ValidationCause]: Map<FieldId, AbortController>;
+};
+
+export type ValidationSpec<TFormValues, TName extends DeepNames<TFormValues>> = {
+  cause: ValidationCause;
+  name: TName;
+  value: DeepValue<TFormValues, TName>;
+  validator: Validator<TFormValues, TName> | undefined;
+};
+
+export type AsyncValidationSpec<TFormValues, TName extends DeepNames<TFormValues>> = {
+  cause: ValidationCause;
+  // TOCHECK do we need name?
+  name: TName;
+  fieldId: FieldId | null;
+  value: DeepValue<TFormValues, TName>;
+  validator: AsyncValidator<TFormValues, TName> | undefined;
 };
 
 export interface FormCoreOptions<TFormValues> {
@@ -45,25 +64,25 @@ export class FormCore<TFormValues> {
   _values: TFormValues;
   meta: FormMetaControl;
 
-  fieldMetaMap: Map<DeepKeys<TFormValues>, FieldMeta> = new Map();
-  fieldErrorMap: Map<DeepKeys<TFormValues>, FieldErrors<DeepKeys<TFormValues>>> = new Map();
+  fieldMetaMap: Map<FieldId, FieldMeta<TFormValues>> = new Map();
+  fieldIdRegistry = new FieldIdentityRegistry<TFormValues>();
 
   asyncDebounceMs: number;
 
   validators: ValidatorMap<TFormValues>;
   asyncValidators: AsyncValidatorMap<TFormValues>;
 
-  timeoutIdMaps: TimeoutIDMapByCause<TFormValues> = {
+  timeoutIdMaps: TimeoutIdMapByCause = {
     change: new Map(),
     blur: new Map(),
   };
-  abortCtrlMaps: AbortControllerMapByCause<TFormValues> = {
+  abortCtrlMaps: AbortControllerMapByCause = {
     change: new Map(),
     blur: new Map(),
   };
-  runningValidatorMap = new RunningValidatorMap<TFormValues>();
+  runningValidatorMap = new RunningValidatorMap();
 
-  fieldSubjects: FieldSubjects<TFormValues, DeepKeys<TFormValues>> = new Map();
+  fieldSubjects: FieldSubjects<TFormValues, DeepNames<TFormValues>> = new Map();
 
   constructor({
     defaultValues,
@@ -93,93 +112,202 @@ export class FormCore<TFormValues> {
     return this._values;
   }
 
-  /**
-   * @public
-   */
-  getFieldValue = <TField extends DeepKeys<TFormValues>>(
-    field: TField,
-  ): DeepValue<TFormValues, TField> => {
-    return get(this._values as AnyObject, field);
-  };
+  validationSpec = <TName extends DeepNames<TFormValues>>(
+    cause: ValidationCause,
+    name: TName,
+    value: DeepValue<TFormValues, TName> = this.getFieldValue(name),
+  ): ValidationSpec<TFormValues, TName> => {
+    const validatorKey = toWildCardDeepName<TFormValues>(name);
 
-  /**
-   * @public
-   */
-  getFieldMeta = <TField extends DeepKeys<TFormValues>>(field: TField): FieldMeta => {
-    return this.fieldMetaMap.get(field) || { ...DEFAULT_META };
-  };
-
-  /**
-   * @public
-   */
-  getFieldErrorMap = <TField extends DeepKeys<TFormValues>>(field: TField): FieldErrors<TField> => {
-    return this.fieldErrorMap.get(field) || { ...DEFAULT_ERROR_MAP };
-  };
-
-  /**
-   * @public
-   */
-  getFieldState = <TField extends DeepKeys<TFormValues>>(
-    field: TField,
-  ): FieldState<TFormValues, TField> => {
     return {
-      value: this.getFieldValue(field),
-      meta: this.getFieldMeta(field),
-      errorMap: this.getFieldErrorMap(field),
+      cause,
+      name,
+      value,
+      validator: this.validators[cause][validatorKey],
+    };
+  };
+
+  asyncValidationSpec = <TName extends DeepNames<TFormValues>>(
+    cause: ValidationCause,
+    name: TName,
+    value: DeepValue<TFormValues, TName> = this.getFieldValue(name),
+  ): AsyncValidationSpec<TFormValues, TName> => {
+    const validatorKey = toWildCardDeepName<TFormValues>(name);
+
+    return {
+      cause,
+      name,
+      fieldId: this.fieldIdOf(name),
+      value,
+      validator: this.asyncValidators[cause][validatorKey],
     };
   };
 
   /**
    * @public
    */
-  subscribeField = <TField extends DeepKeys<TFormValues>>(
-    key: TField,
-    subscriber: Observer<FieldState<TFormValues, TField>>,
+  getFieldValue = <TName extends DeepNames<TFormValues>>(
+    name: TName,
+  ): DeepValue<TFormValues, TName> => {
+    return get(this._values, name);
+  };
+
+  /**
+   * @public
+   */
+  getFieldMeta = <TName extends DeepNames<TFormValues>>(name: TName): FieldMeta<TFormValues> => {
+    const fieldId = this.fieldIdOf(name);
+
+    // TOCHECK when fieldId is null?
+    if (fieldId == null) {
+      return DEFAULT_META;
+    }
+
+    let meta = this.fieldMetaMap.get(fieldId);
+
+    if (!meta) {
+      meta = DEFAULT_META;
+      this.fieldMetaMap.set(fieldId, meta);
+    }
+
+    // TOCHECK can we optimize this implementation?
+    let errorsChanged = false;
+    const errors = { ...meta.errors };
+
+    for (const cause of ERROR_CAUSES) {
+      const currentErrors = errors[cause];
+
+      if (currentErrors.some((error) => error.path !== name)) {
+        errors[cause] = currentErrors.map((error) => ({
+          ...error,
+          path: name,
+        }));
+        errorsChanged = true;
+      }
+    }
+
+    if (errorsChanged) {
+      meta = {
+        ...meta,
+        errors,
+      };
+      this.fieldMetaMap.set(fieldId, meta);
+    }
+
+    return meta;
+  };
+
+  fieldIdOf = (name: DeepNames<TFormValues>): FieldId | null => {
+    return this.fieldIdRegistry.toFieldId(name, this._values);
+  };
+
+  fieldKeyFrom = (fieldId: FieldId): DeepNames<TFormValues> | null => {
+    return this.fieldIdRegistry.toFieldKey(fieldId, this._values);
+  };
+
+  // TOCHECK rename
+  removeFieldIdState = (prefix: FieldId): void => {
+    const isRemoved = (fieldId: FieldId) =>
+      this.fieldIdRegistry.isSameOrDescendant(fieldId, prefix);
+
+    for (const fieldId of this.fieldMetaMap.keys()) {
+      if (isRemoved(fieldId)) {
+        this.fieldMetaMap.delete(fieldId);
+      }
+    }
+
+    for (const cause of <ValidationCause[]>["change", "blur"]) {
+      for (const [fieldKey, timeoutId] of this.timeoutIdMaps[cause]) {
+        if (isRemoved(fieldKey)) {
+          clearTimeout(timeoutId);
+          this.timeoutIdMaps[cause].delete(fieldKey);
+        }
+      }
+
+      for (const [fieldKey, abortCtrl] of this.abortCtrlMaps[cause]) {
+        if (isRemoved(fieldKey)) {
+          abortCtrl.abort();
+          this.abortCtrlMaps[cause].delete(fieldKey);
+        }
+      }
+    }
+
+    this.runningValidatorMap.removeWhere(isRemoved);
+  };
+
+  /**
+   * @public
+   */
+  getFieldErrorMap = <TName extends DeepNames<TFormValues>>(name: TName): FieldErrors<TName> => {
+    return this.getFieldMeta(name).errors as FieldErrors<TName>;
+  };
+
+  /**
+   * @public
+   */
+  getFieldState = <TName extends DeepNames<TFormValues>>(
+    name: TName,
+  ): FieldState<TFormValues, TName> => {
+    return {
+      value: this.getFieldValue(name),
+      meta: this.getFieldMeta(name),
+    };
+  };
+
+  /**
+   * @public
+   */
+  subscribeField = <TName extends DeepNames<TFormValues>>(
+    key: TName,
+    subscriber: Observer<FieldState<TFormValues, TName>>,
   ) => {
     const subject = this.fieldSubjects.get(key) || createSubject();
 
     this.fieldSubjects.set(key, subject);
 
-    return (subject as Subject<FieldState<TFormValues, TField>>).subscribe(subscriber);
+    return (subject as Subject<FieldState<TFormValues, TName>>).subscribe(subscriber);
   };
 
   /**
    * If `value` is not passed AND
-   * (`meta` & `errorMap` are not passed/undefined OR
-   * `meta` & `errorMap` are the same as the current ones),
-   * this method will short circuit.
+   * (`meta` is not passed/undefined OR is the same as the current one),
+   * this method will short circuit and return `false`.
+   * Otherwise, return `true`.
    */
-  updateAndNotifyField = <TField extends DeepKeys<TFormValues>>(
-    field: TField,
-    changes: Partial<FieldState<TFormValues, TField>>,
-  ) => {
-    let { meta, errorMap } = changes;
+  // TOCHECK can we use FieldId instead of name?
+  updateAndNotifyField = <TName extends DeepNames<TFormValues>>(
+    name: TName,
+    changes: Partial<FieldState<TFormValues, TName>>,
+  ): boolean => {
+    let { meta } = changes;
     const valueChanged = "value" in changes;
 
-    const currentMeta = this.getFieldMeta(field);
-    const currentErrorMap = this.getFieldErrorMap(field);
+    const currentMeta = this.getFieldMeta(name);
 
-    // Note: The meta & errorMap passed in changes can already be the current ones.
+    // Note: The meta passed in changes can already be the current one.
     meta = meta === undefined ? currentMeta : meta;
-    errorMap = errorMap === undefined ? currentErrorMap : errorMap;
 
-    if (!valueChanged && meta === currentMeta && errorMap === currentErrorMap) {
-      return;
+    if (!valueChanged && meta === currentMeta) {
+      return false;
     }
 
     // TODO write test for value === undefined/null (e.g. clear value)
     const value = valueChanged
-      ? (changes.value as DeepValue<TFormValues, TField>)
-      : this.getFieldValue(field);
+      ? (changes.value as DeepValue<TFormValues, TName>)
+      : this.getFieldValue(name);
 
-    this.fieldMetaMap.set(field, meta);
-    this.fieldErrorMap.set(field, errorMap);
+    const fieldId = this.fieldIdOf(name);
 
-    this.fieldSubjects.get(field)?.next({
+    if (fieldId != null) {
+      this.fieldMetaMap.set(fieldId, meta);
+    }
+
+    this.fieldSubjects.get(name)?.next({
       value,
       meta,
-      errorMap,
     });
+
+    return true;
   };
 
   syncMeta = () => {

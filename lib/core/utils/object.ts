@@ -1,4 +1,4 @@
-import type { AnyObject, DeepKeys } from "../types";
+import type { AnyObject } from "../types";
 
 export function isObject(value: unknown): value is AnyObject {
   return typeof value === "object" && value !== null;
@@ -28,9 +28,9 @@ export function isShallowEqual(a: object, b: object) {
   return aKeys.every((key) => a[key] === b[key]);
 }
 
-export function get<T extends AnyObject>(obj: T, path: string, defaultValue: any = undefined) {
+export function get(obj: unknown, path: string, defaultValue: any = undefined) {
   const segments = path.split(".");
-  let current: unknown = obj;
+  let current = obj;
 
   for (let i = 0; i < segments.length; i++) {
     if (!isObject(current)) {
@@ -85,27 +85,52 @@ export function set(obj: Record<string, unknown>, path: string, value: unknown) 
   }
 }
 
+type UpdateReturn<T extends object> = {
+  success: boolean;
+  result: T;
+};
+
+export function update<T extends object>(obj: T, key: keyof T, value: T[keyof T]): UpdateReturn<T>;
+export function update<T extends object>(obj: T, data: Partial<T>): UpdateReturn<T>;
+export function update<T extends object>(
+  obj: T,
+  keyOrData: keyof T | Partial<T>,
+  value?: T[keyof T],
+): UpdateReturn<T> {
+  let success = false;
+
+  if (isObject(keyOrData)) {
+    for (const key in keyOrData) {
+      if (keyOrData[key] !== obj[key]) {
+        obj = {
+          ...obj,
+          ...keyOrData,
+        };
+
+        success = true;
+        break;
+      }
+    }
+
+    return { success, result: obj };
+  }
+
+  if (value !== obj[keyOrData]) {
+    obj = {
+      ...obj,
+      [keyOrData]: value,
+    };
+
+    success = true;
+  }
+
+  return { success, result: obj };
+}
+
 export function keys<T extends object>(obj: T) {
   return Object.keys(obj) as (keyof T)[];
 }
 
 export function entries<T extends object>(obj: T) {
   return Object.entries(obj) as [keyof T, T[keyof T]][];
-}
-
-export function collectFieldPaths<T = unknown>(
-  obj: T,
-  prefix = "",
-  acc: DeepKeys<T>[] = [],
-): DeepKeys<T>[] {
-  if (!isPlainObject(obj)) return acc;
-
-  for (const [key, value] of Object.entries(obj)) {
-    const path = prefix ? `${prefix}.${key}` : key;
-
-    acc.push(path);
-    collectFieldPaths(value, path, acc);
-  }
-
-  return acc;
 }

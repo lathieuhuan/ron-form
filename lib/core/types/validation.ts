@@ -1,5 +1,5 @@
 import type { FormApi } from "./form-api";
-import type { DeepKeys, DeepValue } from "./key-value";
+import type { DeepValue, WildcardDeepNames } from "./name-value";
 
 export type ValidationCause = "change" | "blur";
 
@@ -19,7 +19,7 @@ export interface FieldError<TKey> {
   meta: ErrorMeta;
 }
 
-export type FieldErrors<TKey> = {
+export type FieldErrors<TKey = string> = {
   [type in ErrorCauseType]: FieldError<TKey>[];
 };
 
@@ -27,22 +27,24 @@ export type FieldErrors<TKey> = {
 
 export type ValidationResult = RawError | RawError[] | null | undefined;
 
-export type Validator<TValues, TDeepKey extends DeepKeys<TValues>> = (args: {
-  value: DeepValue<TValues, TDeepKey>;
-  form: FormApi<TValues>;
-}) => ValidationResult;
+export type Validator<TValues, TDeepKey extends WildcardDeepNames<TValues>> = (
+  value: DeepValue<TValues, TDeepKey>,
+  form: FormApi<TValues>,
+) => ValidationResult;
+
+export type ValidatorKey<TFormValues> = WildcardDeepNames<TFormValues>;
 
 export type FormValidators<TFormValues> = {
-  [K in DeepKeys<TFormValues>]?: Validator<TFormValues, K>;
+  [AK in ValidatorKey<TFormValues>]?: Validator<TFormValues, AK>;
 };
 
-export type AsyncValidator<TValues, TDeepKey> = (args: {
-  value: DeepValue<TValues, TDeepKey>;
-  form: FormApi<TValues>;
-}) => Promise<ValidationResult>;
+export type AsyncValidator<TValues, TDeepKey> = (
+  value: DeepValue<TValues, TDeepKey>,
+  form: FormApi<TValues>,
+) => Promise<ValidationResult>;
 
 export type FormAsyncValidators<TFormValues> = {
-  [K in DeepKeys<TFormValues>]?: AsyncValidator<TFormValues, K>;
+  [K in ValidatorKey<TFormValues>]?: AsyncValidator<TFormValues, K>;
 };
 
 export type ValidatorMap<TFormValues> = Record<ValidationCause, FormValidators<TFormValues>>;

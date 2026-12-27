@@ -1,9 +1,10 @@
-import { DEFAULT_CHANGE_CAUSE, DEFAULT_FORM_META, ERROR_CAUSES } from "./constants";
-import { FormCore, type FormCoreOptions } from "./FormCore";
+import { DEFAULT_CHANGE_CAUSE, DEFAULT_FORM_META, DEFAULT_META, ERROR_CAUSES } from "./constants";
+import type { AsyncValidationSpec, FormCoreOptions, ValidationSpec } from "./FormCore";
+import { FormCore } from "./FormCore";
 import { RunningValidatorMap } from "./RunningValidatorMap";
 import type {
   AnyObject,
-  DeepKeys,
+  DeepNames,
   DeepValue,
   FieldError,
   FieldErrors,
@@ -19,18 +20,21 @@ import type {
 } from "./types";
 import { cache } from "./utils/cache";
 import { clone } from "./utils/clone";
+import { collectFieldPaths } from "./utils/collectFieldPaths";
 import { createSubject, type Observer, type Subject } from "./utils/createSubject";
-import { collectFieldPaths, entries, get, isPlainObject, set } from "./utils/object";
+import { entries, get, isPlainObject, keys, set, update } from "./utils/object";
+import { Patcher } from "./utils/Patcher";
 import { parseRawError } from "./utils/parseRawError";
+import { parseWildcardDeepNames } from "./utils/parseWildcardDeepNames";
 import { transformErrors } from "./utils/transformErrors";
 
-type ValueSubjects<TFormValues, TKey extends DeepKeys<TFormValues>> = Map<
+type ValueSubjects<TFormValues, TKey extends DeepNames<TFormValues>> = Map<
   TKey,
   Subject<ValueChangeData<TFormValues, TKey>>
 >;
 
 type ValueSubscribers<TFormValues> = {
-  [key in DeepKeys<TFormValues>]?: (props: ValueChangeData<TFormValues, key>) => void;
+  [key in DeepNames<TFormValues>]?: (props: ValueChangeData<TFormValues, key>) => void;
 };
 
 interface OnSubmitData<TFormValues> {
@@ -39,7 +43,7 @@ interface OnSubmitData<TFormValues> {
 }
 
 type AllFieldErrors<TFormValues> = Partial<
-  Record<DeepKeys<TFormValues>, FieldErrors<DeepKeys<TFormValues>>>
+  Record<DeepNames<TFormValues>, FieldErrors<DeepNames<TFormValues>>>
 >;
 
 interface OnSubmitFailedData<TFormValues> {
@@ -57,7 +61,7 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
   onSubmit?: FormControlOptions<TFormValues>["onSubmit"];
   onSubmitFailed?: FormControlOptions<TFormValues>["onSubmitFailed"];
 
-  valueSubjects: ValueSubjects<TFormValues, DeepKeys<TFormValues>> = new Map();
+  valueSubjects: ValueSubjects<TFormValues, DeepNames<TFormValues>> = new Map();
   unsubscribers: Noop[] = [];
 
   constructor(options: FormControlOptions<TFormValues> = {}) {
@@ -69,10 +73,10 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
     const { valueSubscribers } = options;
 
     if (valueSubscribers) {
-      for (const [field, subscriber] of entries(valueSubscribers)) {
+      for (const [name, subscriber] of entries(valueSubscribers)) {
         if (!subscriber) continue;
 
-        const unsubscribe = this.subscribeFieldValue(field, subscriber);
+        const unsubscribe = this.subscribeFieldValue(name, subscriber);
 
         this.unsubscribers.push(unsubscribe);
       }
@@ -82,148 +86,186 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
   /**
    * @public
    */
-  subscribeFieldValue = <TField extends DeepKeys<TFormValues>>(
-    field: TField,
+  subscribeFieldValue = <TField extends DeepNames<TFormValues>>(
+    name: TField,
     subscriber: Observer<ValueChangeData<TFormValues, TField>>,
   ) => {
-    const subject = this.valueSubjects.get(field) || createSubject();
+    const subject = this.valueSubjects.get(name) || createSubject();
 
-    this.valueSubjects.set(field, subject);
+    this.valueSubjects.set(name, subject);
 
     return (subject as Subject<ValueChangeData<TFormValues, TField>>).subscribe(subscriber);
   };
 
-  _runSyncValidator = <TField extends DeepKeys<TFormValues>>(
-    cause: ValidationCause,
-    field: TField,
-    value: DeepValue<TFormValues, TField> = this.getFieldValue(field),
+  _runSyncValidator = <TField extends DeepNames<TFormValues>>(
+    spec: ValidationSpec<TFormValues, TField>,
   ): FieldError<TField>[] => {
-    const validator = this.validators[cause][field];
-    if (validator == null) return [];
+    if (spec.validator == null) return [];
 
-    return transformErrors(field, cause, validator({ value, form: this }));
+    return transformErrors(spec.name, spec.cause, spec.validator(spec.value, this));
   };
 
-  _runAsyncValidator = async <TField extends DeepKeys<TFormValues>>(
-    cause: ValidationCause,
-    field: TField,
-    value: DeepValue<TFormValues, TField> = this.getFieldValue(field),
+  _runAsyncValidator = async <TField extends DeepNames<TFormValues>>(
+    spec: AsyncValidationSpec<TFormValues, TField>,
   ): Promise<FieldError<TField>[]> => {
-    const validator = this.asyncValidators[cause][field];
-    if (validator == null) return [];
+    if (spec.validator == null) return [];
 
     let result: ValidationResult;
 
     try {
-      result = await validator({ value, form: this });
+      result = await spec.validator(spec.value, this);
     } catch (e) {
       result = parseRawError(e);
     }
 
-    return transformErrors(field, `${cause}Async`, result);
+    return transformErrors(spec.name, `${spec.cause}Async`, result);
   };
 
-  _validateSync = <TField extends DeepKeys<TFormValues>>(
-    field: TField,
-    cause: ValidationCause,
+  _validateSync = <TField extends DeepNames<TFormValues>>(
+    spec: ValidationSpec<TFormValues, TField>,
     options: ValidateSyncOptions,
   ) => {
-    const fieldMeta = {
-      ...this.getFieldMeta(field),
-    };
+    const { cause, name } = spec;
+    const metaPatcher = new Patcher(this.getFieldMeta(name));
 
-    if (options.shouldBlur && !fieldMeta.isBlurred) {
-      fieldMeta.isBlurred = true;
+    if (options.shouldBlur) {
+      metaPatcher.set("isBlurred", true);
     }
-    if (options.shouldTouch && !fieldMeta.isTouched) {
-      fieldMeta.isTouched = true;
+    if (options.shouldTouch) {
+      metaPatcher.set("isTouched", true);
     }
-    if (options.shouldDirty && !fieldMeta.isDirty) {
-      fieldMeta.isDirty = true;
+    if (options.shouldDirty) {
+      metaPatcher.set("isDirty", true);
     }
 
-    const value = this.getFieldValue(field);
-    const errors = this._runSyncValidator(cause, field, value);
-    const errorMap = {
-      ...this.getFieldErrorMap(field),
-      [cause]: errors,
-    };
+    const errors = this._runSyncValidator(spec);
+    const currentErrors = metaPatcher.value.errors;
 
-    this.updateAndNotifyField(field, {
-      value,
-      meta: fieldMeta,
-      errorMap,
-    });
+    if (errors.length || currentErrors[cause].length) {
+      metaPatcher.set("errors", {
+        ...currentErrors,
+        [cause]: errors,
+      });
+    }
 
-    return errors;
+    return metaPatcher.value;
   };
 
   /**
    * @public
    * @options Default: { shouldBlur: false, shouldTouch: true, shouldDirty: false }
    */
-  validateSync = <TField extends DeepKeys<TFormValues>>(
-    field: TField,
+  validateSync = <TField extends DeepNames<TFormValues>>(
+    name: TField,
     cause: ValidationCause,
-    options: ValidateSyncOptions = {},
-  ) => {
+    options: Partial<ValidateSyncOptions> = {},
+  ): FieldError<TField>[] => {
     const { shouldBlur = false, shouldTouch = true, shouldDirty = false } = options;
-    const errors = this._validateSync(field, cause, {
+    const validationSpec = this.validationSpec(cause, name);
+    const meta = this._validateSync(validationSpec, {
       shouldBlur,
       shouldTouch,
       shouldDirty,
     });
 
-    this.syncMeta();
+    const updated = this.updateAndNotifyField(name, {
+      meta,
+    });
 
-    return errors;
+    if (updated) {
+      this.syncMeta();
+    }
+
+    return meta.errors[cause] as FieldError<TField>[];
   };
 
-  _validateAsync = async <TField extends DeepKeys<TFormValues>>(
-    field: TField,
-    cause: ValidationCause,
+  _validateAsync = async <TField extends DeepNames<TFormValues>>(
+    spec: AsyncValidationSpec<TFormValues, TField>,
     abortCtrl: AbortController,
   ): Promise<FieldError<TField>[]> => {
-    if (this.asyncValidators[cause][field] == null) {
+    if (spec.validator == null || spec.fieldId == null) {
       return [];
     }
 
-    this.runningValidatorMap.add(field, cause);
+    const { fieldId, cause } = spec;
+    const initialField = this.fieldKeyFrom(fieldId);
 
-    // Update field meta
-    let newMeta = this.getFieldMeta(field);
-
-    if (!newMeta.isValidating) {
-      newMeta = {
-        ...newMeta,
-        isValidating: true,
-      };
-
-      this.updateAndNotifyField(field, { meta: newMeta });
+    if (initialField == null) {
+      return [];
     }
 
-    const errors = await this._runAsyncValidator(cause, field);
+    this.runningValidatorMap.add(fieldId, cause);
+
+    const handleAbort = () => {
+      this.runningValidatorMap.remove(fieldId, cause);
+
+      const currentField = this.fieldKeyFrom(fieldId);
+
+      if (currentField == null) {
+        return;
+      }
+
+      const { success, result } = update(
+        this.getFieldMeta(currentField),
+        "isValidating",
+        this.runningValidatorMap.isAnyRunning(fieldId),
+      );
+
+      if (success) {
+        this.updateAndNotifyField(currentField, {
+          meta: result,
+        });
+        this.syncMeta();
+      }
+    };
+
+    abortCtrl.signal.addEventListener("abort", handleAbort, { once: true });
+
+    {
+      // Turn on isValidating
+      const { success, result } = update(this.getFieldMeta(initialField), "isValidating", true);
+
+      if (success) {
+        this.updateAndNotifyField(initialField, { meta: result });
+      }
+    }
+
+    const resolvedErrors = await this._runAsyncValidator(spec);
+
+    abortCtrl.signal.removeEventListener("abort", handleAbort);
+
+    const currentField = this.fieldKeyFrom(fieldId);
 
     if (abortCtrl.signal.aborted) {
       return [];
     }
 
-    this.runningValidatorMap.remove(field, cause);
+    if (currentField == null) {
+      // Field is removed
+      this.runningValidatorMap.remove(fieldId, cause);
+      return [];
+    }
 
-    // Update field state
-    newMeta = {
-      ...this.getFieldMeta(field),
-      isValidating: this.runningValidatorMap.isAnyRunning(field),
-    };
+    const errors = resolvedErrors.map((error) => ({
+      ...error,
+      path: currentField,
+    })) as FieldError<TField>[];
 
-    const newErrorMap: FieldErrors<TField> = {
-      ...this.getFieldErrorMap(field),
+    this.runningValidatorMap.remove(fieldId, cause);
+
+    const meta = this.getFieldMeta(currentField);
+
+    const newErrors: FieldErrors<DeepNames<TFormValues>> = {
+      ...meta.errors,
       [`${cause}Async`]: errors,
     };
 
-    this.updateAndNotifyField(field, {
-      meta: newMeta,
-      errorMap: newErrorMap,
+    this.updateAndNotifyField(currentField, {
+      meta: {
+        ...meta,
+        isValidating: this.runningValidatorMap.isAnyRunning(fieldId),
+        errors: newErrors,
+      },
     });
 
     return errors;
@@ -232,35 +274,55 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
   /**
    * @public
    */
-  validateAsync = async <TField extends DeepKeys<TFormValues>>(
-    field: TField,
+  validateAsync = async <TField extends DeepNames<TFormValues>>(
+    name: TField,
     cause: ValidationCause,
   ): Promise<FieldError<TField>[]> => {
-    const timeoutId = this.timeoutIdMaps[cause].get(field);
+    const validationSpec = this.asyncValidationSpec(cause, name);
+    const { fieldId } = validationSpec;
 
-    if (timeoutId !== undefined) {
-      clearTimeout(timeoutId);
-      this.timeoutIdMaps[cause].delete(field);
+    if (fieldId == null) {
+      return [];
     }
 
+    const timeoutIds = this.timeoutIdMaps[cause];
+
+    clearTimeout(timeoutIds.get(fieldId));
+    timeoutIds.delete(fieldId);
+
+    const abortCtrls = this.abortCtrlMaps[cause];
     const abortCtrl = new AbortController();
 
-    this.abortCtrlMaps[cause].get(field)?.abort();
-    this.abortCtrlMaps[cause].set(field, abortCtrl);
+    abortCtrls.get(fieldId)?.abort();
+    abortCtrls.set(fieldId, abortCtrl);
 
     this.meta.set({ isValidating: true });
 
-    const errors = await this._validateAsync(field, cause, abortCtrl);
+    const errors = await this._validateAsync(validationSpec, abortCtrl);
+
+    if (abortCtrls.get(fieldId) === abortCtrl) {
+      abortCtrls.delete(fieldId);
+    }
 
     this.meta.set({
-      isValidating: this.runningValidatorMap.isAnyRunning(field),
+      isValidating: this.runningValidatorMap.isAnyRunning(),
     });
 
     return errors;
   };
 
-  scheduleAsyncValidation = (field: DeepKeys<TFormValues>, cause: ValidationCause) => {
-    let timeoutId = this.timeoutIdMaps[cause].get(field);
+  scheduleAsyncValidation = <TField extends DeepNames<TFormValues>>(
+    spec: AsyncValidationSpec<TFormValues, TField>,
+  ) => {
+    if (spec.validator == null || spec.fieldId == null) {
+      return null;
+    }
+
+    const { fieldId, cause } = spec;
+    const timeoutIds = this.timeoutIdMaps[cause];
+    const abortCtrls = this.abortCtrlMaps[cause];
+
+    let timeoutId = timeoutIds.get(fieldId);
 
     if (timeoutId !== undefined) {
       clearTimeout(timeoutId);
@@ -268,24 +330,30 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
 
     const abortCtrl = new AbortController();
 
-    this.abortCtrlMaps[cause].get(field)?.abort();
-    this.abortCtrlMaps[cause].set(field, abortCtrl);
+    abortCtrls.get(fieldId)?.abort();
+    abortCtrls.set(fieldId, abortCtrl);
 
     timeoutId = setTimeout(async () => {
       if (abortCtrl.signal.aborted) {
         return;
       }
 
+      timeoutIds.delete(fieldId);
+
       this.meta.set({ isValidating: true });
 
-      await this._validateAsync(field, cause, abortCtrl);
+      await this._validateAsync(spec, abortCtrl);
+
+      if (abortCtrls.get(fieldId) === abortCtrl) {
+        abortCtrls.delete(fieldId);
+      }
 
       this.meta.set({
         isValidating: this.runningValidatorMap.isAnyRunning(),
       });
     }, this.asyncDebounceMs);
 
-    this.timeoutIdMaps[cause].set(field, timeoutId);
+    timeoutIds.set(fieldId, timeoutId);
 
     return {
       timeoutId,
@@ -296,19 +364,41 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
   /**
    * @public
    */
-  setFieldValue = <TField extends DeepKeys<TFormValues>>(
-    field: TField,
+  setFieldValue = <TField extends DeepNames<TFormValues>>(
+    name: TField,
     value: DeepValue<TFormValues, TField>,
     options: SetFieldValueOptions = {},
   ): boolean => {
     const clonedValue = isPlainObject(value) ? clone(value) : value;
     const oldValues = clone(this._values);
 
-    const success = set(this._values as AnyObject, field, clonedValue);
+    const success = set(this._values as AnyObject, name, clonedValue);
 
     if (!success) {
-      console.error(`Field ${field} not found in values`);
+      console.error(`Field ${name} not found in form values`);
       return false;
+    }
+
+    const oldFieldValue = get(oldValues, name);
+    const replacesArray = Array.isArray(oldFieldValue) || Array.isArray(value);
+    const arrayId = replacesArray
+      ? this.fieldIdRegistry.prepareArray(
+          name,
+          this._values,
+          Array.isArray(oldFieldValue) ? oldFieldValue.length : 0,
+        )
+      : null;
+
+    // Remove old array items
+    if (arrayId != null) {
+      const removedItemIds = this.fieldIdRegistry.replace(
+        arrayId,
+        Array.isArray(value) ? value.length : 0,
+      );
+
+      for (const removedItemId of removedItemIds) {
+        this.removeFieldIdState(removedItemId);
+      }
     }
 
     const {
@@ -317,25 +407,45 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
       dontValidate = false,
       cause = DEFAULT_CHANGE_CAUSE,
     } = options;
-    const subFields = collectFieldPaths(value, field, [field]);
+
+    // TOCHECK
+    const presentFields = collectFieldPaths(value, name, [name]);
+    const notifiedFields = new Set<DeepNames<TFormValues>>(presentFields);
+
+    if (replacesArray) {
+      collectFieldPaths(oldFieldValue, name, [name]).forEach((subField) => {
+        notifiedFields.add(subField as DeepNames<TFormValues>);
+      });
+
+      for (const subscribedField of [...this.fieldSubjects.keys(), ...this.valueSubjects.keys()]) {
+        if (subscribedField === name || subscribedField.startsWith(`${name}.`)) {
+          notifiedFields.add(subscribedField);
+        }
+      }
+    }
 
     if (dontValidate) {
-      for (const subField of subFields) {
+      for (const subField of notifiedFields) {
+        const subFieldValue = this.getFieldValue(subField);
+        const isPresent = presentFields.includes(subField);
         const meta = this.getFieldMeta(subField);
-        const newMeta: FieldMeta = {
-          isBlurred: meta.isBlurred,
-          isTouched: dontTouch ? meta.isTouched : true,
-          isDirty: dontDirty ? meta.isDirty : true,
-          isValidating: false,
-        };
+        const newMeta: FieldMeta<TFormValues> = isPresent
+          ? {
+              ...meta,
+              isTouched: dontTouch ? meta.isTouched : true,
+              isDirty: dontDirty ? meta.isDirty : true,
+              isValidating: false,
+            }
+          : DEFAULT_META;
+        // TOCHECK
 
         this.updateAndNotifyField(subField, {
-          value: clonedValue,
+          value: subFieldValue,
           meta: newMeta,
         });
         this.valueSubjects.get(subField)?.next({
-          value: this.getFieldValue(subField),
-          oldValue: get(oldValues as AnyObject, subField),
+          value: subFieldValue,
+          oldValue: get(oldValues, subField),
           form: this,
           cause,
         });
@@ -348,35 +458,67 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
 
     // ===== VALIDATE =====
 
-    const asyncValidators = this.asyncValidators.change;
-    const asyncValidateFields = new Set<DeepKeys<TFormValues>>();
+    const asyncValidateSpecs: AsyncValidationSpec<TFormValues, DeepNames<TFormValues>>[] = [];
 
-    for (const subField of subFields) {
-      const errors = this._validateSync(subField, "change", {
+    // TOCHECK
+    for (const subField of presentFields) {
+      // TOCHECK
+      const subFieldValue = this.getFieldValue(subField);
+
+      const validationSpec = this.validationSpec("change", subField, subFieldValue);
+      const meta = this._validateSync(validationSpec, {
         shouldBlur: false,
         shouldTouch: !dontTouch,
         shouldDirty: !dontDirty,
       });
 
+      this.updateAndNotifyField(subField, {
+        value: subFieldValue,
+        meta,
+      });
+
       this.valueSubjects.get(subField)?.next({
-        value: this.getFieldValue(subField),
-        oldValue: get(oldValues as AnyObject, subField),
+        value: subFieldValue,
+        oldValue: get(oldValues, subField),
         form: this,
         cause,
       });
 
       // TODO add an option to validate async even if there are sync errors
-      if (errors.length === 0 && asyncValidators[subField] != null) {
-        asyncValidateFields.add(subField);
+      if (meta.errors.change.length > 0) {
+        continue;
       }
+
+      asyncValidateSpecs.push(this.asyncValidationSpec("change", subField, subFieldValue));
     }
+
+    // TOCHECK
+    for (const notifiedField of notifiedFields) {
+      if (presentFields.includes(notifiedField)) {
+        continue;
+      }
+
+      const subFieldValue = this.getFieldValue(notifiedField);
+
+      this.updateAndNotifyField(notifiedField, {
+        value: subFieldValue,
+        meta: DEFAULT_META,
+      });
+      this.valueSubjects.get(notifiedField)?.next({
+        value: subFieldValue,
+        oldValue: get(oldValues, notifiedField),
+        form: this,
+        cause,
+      });
+    }
+    // TOCHECK
 
     this.syncMeta();
 
     // ===== ASYNC VALIDATION =====
 
-    for (const field of asyncValidateFields) {
-      this.scheduleAsyncValidation(field, "change");
+    for (const spec of asyncValidateSpecs) {
+      this.scheduleAsyncValidation(spec);
     }
 
     return true;
@@ -385,24 +527,27 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
   /**
    * @public
    */
-  setFieldMeta = <TField extends DeepKeys<TFormValues>>(
-    field: TField,
-    updater: Updater<FieldMeta>,
+  setFieldMeta = <TField extends DeepNames<TFormValues>>(
+    name: TField,
+    updater: Updater<FieldMeta<TFormValues>>,
   ) => {
-    const newMeta = typeof updater === "function" ? updater(this.getFieldMeta(field)) : updater;
+    const newMeta = typeof updater === "function" ? updater(this.getFieldMeta(name)) : updater;
 
-    this.updateAndNotifyField(field, {
+    this.updateAndNotifyField(name, {
       meta: newMeta,
     });
 
     this.syncMeta();
   };
 
-  isFieldError = <TField extends DeepKeys<TFormValues>>(field: TField) => {
-    const errorMap = this.getFieldErrorMap(field);
+  /**
+   * TODO public
+   */
+  isFieldError = <TField extends DeepNames<TFormValues>>(name: TField) => {
+    const { errors } = this.getFieldMeta(name);
+
     return ERROR_CAUSES.some((cause) => {
-      const errors = errorMap[cause] || [];
-      return errors.length > 0;
+      return errors[cause].length > 0;
     });
   };
 
@@ -419,12 +564,12 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
     let isValid = true;
 
     const updateMap = new Map<
-      DeepKeys<TFormValues>,
-      FieldState<TFormValues, DeepKeys<TFormValues>>
+      DeepNames<TFormValues>,
+      FieldState<TFormValues, DeepNames<TFormValues>>
     >();
 
-    for (const field of Object.keys(this.validators.change) as DeepKeys<TFormValues>[]) {
-      const update = updateMap.get(field) || this.getFieldState(field);
+    const updateField = (name: DeepNames<TFormValues>, cause: ValidationCause) => {
+      const update = updateMap.get(name) || this.getFieldState(name);
 
       if (!update.meta.isTouched) {
         update.meta = {
@@ -433,46 +578,38 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
         };
       }
 
-      const errors = this._runSyncValidator("change", field);
+      const validationSpec = this.validationSpec(cause, name);
+      const errors = this._runSyncValidator(validationSpec);
 
       if (errors.length > 0) {
         isValid = false;
 
-        update.errorMap = {
-          ...update.errorMap,
-          change: errors,
-        };
-      }
-
-      updateMap.set(field, update);
-    }
-
-    for (const field of Object.keys(this.validators.blur) as DeepKeys<TFormValues>[]) {
-      const update = updateMap.get(field) || this.getFieldState(field);
-
-      if (!update.meta.isTouched) {
         update.meta = {
           ...update.meta,
-          isTouched: true,
+          errors: {
+            ...update.meta.errors,
+            [cause]: errors,
+          },
         };
       }
 
-      const errors = this._runSyncValidator("blur", field);
+      updateMap.set(name, update);
+    };
 
-      if (errors.length > 0) {
-        isValid = false;
-
-        update.errorMap = {
-          ...update.errorMap,
-          blur: errors,
-        };
+    for (const name of keys(this.validators.change)) {
+      for (const subField of parseWildcardDeepNames<TFormValues>(name, this._values as AnyObject)) {
+        updateField(subField, "change");
       }
-
-      updateMap.set(field, update);
     }
 
-    for (const [field, update] of updateMap.entries()) {
-      this.updateAndNotifyField(field, update);
+    for (const name of keys(this.validators.blur)) {
+      for (const subField of parseWildcardDeepNames<TFormValues>(name, this._values as AnyObject)) {
+        updateField(subField, "blur");
+      }
+    }
+
+    for (const [name, update] of updateMap.entries()) {
+      this.updateAndNotifyField(name, update);
     }
 
     this.syncMeta();
@@ -485,9 +622,17 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
     } else if (this.onSubmitFailed) {
       const errors: AllFieldErrors<TFormValues> = {};
 
-      for (const [field, errorMap] of this.fieldErrorMap.entries()) {
-        if (this.isFieldError(field)) {
-          errors[field] = errorMap;
+      for (const fieldId of this.fieldMetaMap.keys()) {
+        const name = this.fieldKeyFrom(fieldId);
+
+        if (name == null) {
+          continue;
+        }
+
+        if (this.isFieldError(name)) {
+          // TOCHECK why not fieldMetaMap.entries() to get meta then access errors?
+          // errors[name] = meta.errors;
+          errors[name] = this.getFieldMeta(name).errors;
         }
       }
 
@@ -507,33 +652,39 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
     this._values = clone(this._defaultValues);
 
     for (const cause of <ValidationCause[]>["change", "blur"]) {
-      for (const timeoutId of this.timeoutIdMaps[cause].values()) {
+      const timeoutIds = this.timeoutIdMaps[cause];
+      const abortCtrls = this.abortCtrlMaps[cause];
+
+      for (const timeoutId of timeoutIds.values()) {
         clearTimeout(timeoutId);
       }
-      for (const abortCtrl of this.abortCtrlMaps[cause].values()) {
+
+      for (const abortCtrl of abortCtrls.values()) {
         abortCtrl.abort();
       }
+
+      timeoutIds.clear();
+      abortCtrls.clear();
     }
 
-    this.runningValidatorMap = new RunningValidatorMap<TFormValues>();
+    this.runningValidatorMap = new RunningValidatorMap();
 
     this.fieldMetaMap.clear();
-    this.fieldErrorMap.clear();
+    this.fieldIdRegistry.clear();
 
-    const values = cache((field: DeepKeys<TFormValues>) => this.getFieldValue(field));
+    const values = cache((name: DeepNames<TFormValues>) => this.getFieldValue(name));
 
-    for (const [field, subject] of this.fieldSubjects.entries()) {
+    for (const [name, subject] of this.fieldSubjects.entries()) {
       subject.next({
-        value: values.get(field),
-        meta: this.getFieldMeta(field),
-        errorMap: this.getFieldErrorMap(field),
+        value: values.get(name),
+        meta: this.getFieldMeta(name),
       });
     }
 
-    for (const [field, subject] of this.valueSubjects.entries()) {
+    for (const [name, subject] of this.valueSubjects.entries()) {
       subject.next({
-        value: values.get(field),
-        oldValue: get(oldValues as AnyObject, field),
+        value: values.get(name),
+        oldValue: get(oldValues, name),
         form: this,
         cause: DEFAULT_CHANGE_CAUSE,
       });

@@ -1,8 +1,7 @@
 import type {
-  DeepKeys,
+  DeepNames,
   DeepValue,
   FieldError,
-  FieldErrors,
   FieldMeta,
   FieldState,
   FormApi,
@@ -13,8 +12,7 @@ export interface ReactFieldLooseApi<TFormValues> {
   id: string;
   name: string;
   value: any;
-  meta: FieldMeta;
-  errorMap: FieldErrors<string>;
+  meta: FieldMeta<TFormValues>;
   errors: FieldError<string>[];
   form: FormApi<TFormValues>;
   handleChange(value: any, options?: HandleChangeOptions): void;
@@ -23,17 +21,17 @@ export interface ReactFieldLooseApi<TFormValues> {
 
 export interface ReactFieldStrictApi<
   TFormValues,
-  TKey extends DeepKeys<TFormValues> = DeepKeys<TFormValues>,
+  TKey extends DeepNames<TFormValues> = DeepNames<TFormValues>,
 > extends FieldState<TFormValues, TKey> {
   id: string;
   name: TKey;
-  errors: FieldError<TKey>[];
+  errors: FieldError<string>[];
   form: FormApi<TFormValues>;
   handleChange(value: DeepValue<TFormValues, TKey>, options?: HandleChangeOptions): void;
   handleBlur(): void;
 }
 
 export type ReactFieldApi<TFormValues, TKey extends string> =
-  TKey extends DeepKeys<TFormValues>
+  TKey extends DeepNames<TFormValues>
     ? ReactFieldStrictApi<TFormValues, TKey>
     : ReactFieldLooseApi<TFormValues>;

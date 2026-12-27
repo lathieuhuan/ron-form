@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectFieldPaths } from "../object";
+import { collectFieldPaths } from "../collectFieldPaths";
 
 describe("collectFieldPaths", () => {
   it("returns an empty array for non-plain objects", () => {
@@ -31,6 +31,14 @@ describe("collectFieldPaths", () => {
     };
 
     expect(collectFieldPaths(obj)).toEqual(["user", "user.profile", "user.profile.name", "count"]);
+  });
+
+  it("collects array indices and their nested paths", () => {
+    expect(
+      collectFieldPaths({
+        contacts: [{ name: "Jane" }, { name: "John" }],
+      }),
+    ).toEqual(["contacts", "contacts.0", "contacts.0.name", "contacts.1", "contacts.1.name"]);
   });
 
   it("prefixes paths when a prefix is provided", () => {

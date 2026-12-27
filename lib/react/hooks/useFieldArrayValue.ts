@@ -1,7 +1,7 @@
-import type { DeepItemValue, DeepKeys, FormApi } from "@lib/core";
+import type { DeepItemValue, DeepNames, FormApi } from "@lib/core";
 import { type DependencyList, useEffect, useState } from "react";
 
-export type CompareFunction<TFormValues, TKey extends DeepKeys<TFormValues>> = (
+export type CompareFunction<TFormValues, TKey extends DeepNames<TFormValues>> = (
   newItem: DeepItemValue<TFormValues, TKey>,
   oldItem: DeepItemValue<TFormValues, TKey>,
   index: number,
@@ -11,28 +11,30 @@ export type CompareFunction<TFormValues, TKey extends DeepKeys<TFormValues>> = (
 
 const defaultCompare: CompareFunction<any, any> = (newItem, oldItem) => newItem === oldItem;
 
-export interface UseFieldArrayValueProps<TFormValues, TKey extends DeepKeys<TFormValues>> {
+export interface UseFieldArrayValueProps<TFormValues, TKey extends DeepNames<TFormValues>> {
   name: TKey;
   form: FormApi<TFormValues>;
   compare?: CompareFunction<TFormValues, TKey>;
   deps?: DependencyList;
 }
 
-export function useFieldArrayValue<TFormValues, TKey extends DeepKeys<TFormValues>>({
+export function useFieldArrayValue<TFormValues, TKey extends DeepNames<TFormValues>>({
   name,
   form,
   compare = defaultCompare,
   deps = [],
 }: UseFieldArrayValueProps<TFormValues, TKey>) {
-  const [value, setValue] = useState(
-    () => form.getFieldValue(name) as DeepItemValue<TFormValues, TKey>[],
-  );
+  const [value, setValue] = useState(() => form.getFieldValue(name));
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional
+  // biome-ignore lint/correctness/useExhaustiveDependencies: ignore
   useEffect(() => {
     return form.subscribeFieldValue(name, (data) => {
-      const value = data.value as DeepItemValue<TFormValues, TKey>[];
-      const oldValue = data.oldValue as DeepItemValue<TFormValues, TKey>[];
+      const { value, oldValue } = data;
+
+      if (!Array.isArray(value) || !Array.isArray(oldValue)) {
+        setValue(value);
+        return;
+      }
 
       if (
         value.length !== oldValue.length ||

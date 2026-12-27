@@ -1,6 +1,7 @@
 import { Button } from "@src/components/Button";
 import { FormField } from "@src/components/form";
 import { Input } from "@src/components/Input";
+import { RenderIndicator } from "@src/components/RenderIndicator";
 import { renderInputField } from "@src/utils/form.utils";
 import { Field, useForm, useFormOptions } from "./context";
 import { Layout } from "./Layout";
@@ -17,17 +18,21 @@ export function RegisterForm() {
       <div className="grid grid-cols-2 gap-4">
         <Field name="email">
           {renderInputField(({ fieldProps, inputProps }) => (
-            <FormField label="Email" {...fieldProps}>
-              <Input {...inputProps} />
-            </FormField>
+            <RenderIndicator>
+              <FormField label="Email" {...fieldProps}>
+                <Input {...inputProps} />
+              </FormField>
+            </RenderIndicator>
           ))}
         </Field>
 
         <Field name="username">
           {renderInputField(({ fieldProps, inputProps }) => (
-            <FormField label="Username" {...fieldProps}>
-              <Input {...inputProps} />
-            </FormField>
+            <RenderIndicator>
+              <FormField label="Username" {...fieldProps}>
+                <Input {...inputProps} />
+              </FormField>
+            </RenderIndicator>
           ))}
         </Field>
 

@@ -1,22 +1,32 @@
 import { DEFAULT_CHANGE_CAUSE } from "./constants";
+import type { FieldId } from "./FieldIdentityRegistry";
 import type { FormControl } from "./FormControl";
-import type { AnyObject, ArrayUpdateOptions, DeepItemValue, DeepKeys, DeepValue } from "./types";
+import type { AnyObject, ArrayUpdateOptions, DeepItemValue, DeepNames, DeepValue } from "./types";
 import { clone } from "./utils/clone";
-import { collectFieldPaths, get, set } from "./utils/object";
+import { collectFieldPaths } from "./utils/collectFieldPaths";
+import { get, set } from "./utils/object";
+
+// TOCHECK
+
+type ArrayIdentityMutation =
+  | { type: "insert"; index: number }
+  | { type: "remove"; index: number }
+  | { type: "move"; fromIndex: number; toIndex: number }
+  | { type: "swap"; indexA: number; indexB: number };
 
 export class FieldArrayControl<
   TFormValues,
-  TField extends DeepKeys<TFormValues>,
-  TItemValue = DeepItemValue<TFormValues, TField>,
+  TName extends DeepNames<TFormValues>,
+  TItemValue = DeepItemValue<TFormValues, TName>,
 > {
-  name: TField;
+  name: TName;
   form: FormControl<TFormValues>;
 
   get value() {
     return this.form.getFieldValue(this.name) as TItemValue[];
   }
 
-  constructor(field: TField, form: FormControl<TFormValues>) {
+  constructor(field: TName, form: FormControl<TFormValues>) {
     this.name = field;
     this.form = form;
   }
@@ -29,7 +39,7 @@ export class FieldArrayControl<
     let value = this.form.getFieldValue(this.name);
 
     if (value == null) {
-      value = [] as DeepValue<TFormValues, TField>;
+      value = [] as DeepValue<TFormValues, TName>;
     }
 
     if (!this.isArrayValue(value)) {
@@ -42,36 +52,42 @@ export class FieldArrayControl<
   update = (
     newValue: TItemValue[],
     oldValue: TItemValue[],
-    affectedItemPath: string,
-    affectedItemValue: unknown,
+    mutation: ArrayIdentityMutation,
     options: ArrayUpdateOptions,
   ): TItemValue[] | null => {
-    const { form, name } = this;
-    const success = set(form._values as AnyObject, name, newValue);
+    const { form } = this;
+    const oldValues = clone(form._values);
+    const arrayId = form.fieldIdRegistry.prepareArray(this.name, form._values, oldValue.length);
+
+    if (arrayId == null) {
+      return null;
+    }
+
+    const success = set(form._values as AnyObject, this.name, newValue);
 
     if (!success) {
       return null;
     }
 
+    this.updateIdentity(arrayId, mutation);
+
     const { dontValidate = false, cause = DEFAULT_CHANGE_CAUSE } = options;
-    const oldValues = clone(form._values);
-    const notifiedFields = collectFieldPaths(
-      affectedItemValue,
-      affectedItemPath,
-      dontValidate ? [name] : [],
-    );
+    const notifiedNames = this.collectAffectedFields(oldValue, newValue, mutation);
 
-    for (const field of notifiedFields) {
-      const value = form.getFieldValue(field);
+    if (dontValidate) {
+      notifiedNames.add(this.name);
+    }
 
-      form.fieldSubjects.get(field)?.next({
+    for (const name of notifiedNames) {
+      const value = form.getFieldValue(name);
+
+      form.fieldSubjects.get(name)?.next({
         value,
-        meta: form.getFieldMeta(field),
-        errorMap: form.getFieldErrorMap(field),
+        meta: form.getFieldMeta(name),
       });
-      form.valueSubjects.get(field)?.next({
+      form.valueSubjects.get(name)?.next({
         value,
-        oldValue: get(oldValues as AnyObject, field),
+        oldValue: get(oldValues, name),
         form,
         cause,
       });
@@ -83,25 +99,103 @@ export class FieldArrayControl<
       return newValue;
     }
 
-    const errors = form._validateSync(name, "change", {
+    const validationSpec = form.validationSpec("change", this.name);
+    const meta = form._validateSync(validationSpec, {
+      shouldBlur: false,
       shouldTouch: true,
       shouldDirty: true,
     });
 
-    form.valueSubjects.get(name)?.next({
-      value: newValue as DeepValue<TFormValues, TField>,
-      oldValue: oldValue as DeepValue<TFormValues, TField>,
+    form.updateAndNotifyField(this.name, {
+      value: newValue as DeepValue<TFormValues, TName>,
+      meta,
+    });
+
+    form.valueSubjects.get(this.name)?.next({
+      value: newValue as DeepValue<TFormValues, TName>,
+      oldValue: oldValue as DeepValue<TFormValues, TName>,
       form,
       cause,
     });
 
     form.syncMeta();
 
-    if (errors.length === 0) {
-      form.scheduleAsyncValidation(name, "change");
+    // TODO add an option to validate async even if there are sync errors
+    if (meta.errors.change.length === 0) {
+      form.scheduleAsyncValidation(form.asyncValidationSpec("change", this.name));
     }
 
     return newValue;
+  };
+
+  private updateIdentity = (arrayId: FieldId, mutation: ArrayIdentityMutation): void => {
+    const { fieldIdRegistry } = this.form;
+
+    switch (mutation.type) {
+      case "insert":
+        fieldIdRegistry.insert(arrayId, mutation.index);
+        return;
+      case "remove": {
+        const removedItemKey = fieldIdRegistry.remove(arrayId, mutation.index);
+
+        if (removedItemKey != null) {
+          this.form.removeFieldIdState(removedItemKey);
+        }
+        return;
+      }
+      case "move":
+        fieldIdRegistry.move(arrayId, mutation.fromIndex, mutation.toIndex);
+        return;
+      case "swap":
+        fieldIdRegistry.swap(arrayId, mutation.indexA, mutation.indexB);
+        return;
+      default:
+        mutation satisfies never;
+        return;
+    }
+  };
+
+  private collectAffectedFields = (
+    oldValue: TItemValue[],
+    newValue: TItemValue[],
+    mutation: ArrayIdentityMutation,
+  ): Set<string> => {
+    const indices: number[] = [];
+
+    if (mutation.type === "swap") {
+      indices.push(mutation.indexA, mutation.indexB);
+    } else {
+      const startIndex =
+        mutation.type === "move" ? Math.min(mutation.fromIndex, mutation.toIndex) : mutation.index;
+      const endIndex =
+        mutation.type === "move"
+          ? Math.max(mutation.fromIndex, mutation.toIndex)
+          : Math.max(oldValue.length, newValue.length) - 1;
+
+      for (let index = startIndex; index <= endIndex; index++) {
+        indices.push(index);
+      }
+    }
+
+    const fields = new Set<string>();
+
+    for (const index of indices) {
+      const prefix = `${this.name}.${index}`;
+
+      collectFieldPaths(oldValue[index], prefix, [prefix]).forEach((path) => fields.add(path));
+      collectFieldPaths(newValue[index], prefix, [prefix]).forEach((path) => fields.add(path));
+
+      for (const subscribedField of [
+        ...this.form.fieldSubjects.keys(),
+        ...this.form.valueSubjects.keys(),
+      ]) {
+        if (subscribedField === prefix || String(subscribedField).startsWith(`${prefix}.`)) {
+          fields.add(subscribedField);
+        }
+      }
+    }
+
+    return fields;
   };
 
   /**
@@ -112,7 +206,6 @@ export class FieldArrayControl<
     index?: number,
     options: ArrayUpdateOptions = {},
   ): TItemValue[] | null => {
-    const { name } = this;
     const currentValue = this.resolvedValue;
 
     if (currentValue == null) {
@@ -131,14 +224,13 @@ export class FieldArrayControl<
       ...currentValue.slice(insertIndex),
     ];
 
-    return this.update(arrayValue, currentValue, `${name}.${insertIndex}`, value, options);
+    return this.update(arrayValue, currentValue, { type: "insert", index: insertIndex }, options);
   };
 
   /**
    * @public
    */
   remove = (index: number, options: ArrayUpdateOptions = {}): TItemValue[] | null => {
-    const { name } = this;
     const currentValue = this.resolvedValue;
 
     if (currentValue == null) {
@@ -149,9 +241,77 @@ export class FieldArrayControl<
       return null;
     }
 
-    const removedItem = currentValue[index];
     const newValue = [...currentValue.slice(0, index), ...currentValue.slice(index + 1)];
 
-    return this.update(newValue, currentValue, `${name}.${index}`, removedItem, options);
+    return this.update(newValue, currentValue, { type: "remove", index }, options);
+  };
+
+  /**
+   * @public
+   */
+  move = (
+    fromIndex: number,
+    toIndex: number,
+    options: ArrayUpdateOptions = {},
+  ): TItemValue[] | null => {
+    const currentValue = this.resolvedValue;
+
+    if (currentValue == null) {
+      return null;
+    }
+
+    if (
+      fromIndex < 0 ||
+      fromIndex >= currentValue.length ||
+      toIndex < 0 ||
+      toIndex >= currentValue.length
+    ) {
+      return null;
+    }
+
+    if (fromIndex === toIndex) {
+      return currentValue;
+    }
+
+    const newValue = [...currentValue];
+    const [item] = newValue.splice(fromIndex, 1);
+    newValue.splice(toIndex, 0, item);
+
+    return this.update(newValue, currentValue, { type: "move", fromIndex, toIndex }, options);
+  };
+
+  /**
+   * @public
+   */
+  swap = (
+    indexA: number,
+    indexB: number,
+    options: ArrayUpdateOptions = {},
+  ): TItemValue[] | null => {
+    const currentValue = this.resolvedValue;
+
+    if (currentValue == null) {
+      return null;
+    }
+
+    if (
+      indexA < 0 ||
+      indexA >= currentValue.length ||
+      indexB < 0 ||
+      indexB >= currentValue.length
+    ) {
+      return null;
+    }
+
+    if (indexA === indexB) {
+      return currentValue;
+    }
+
+    const newValue = [...currentValue];
+    const temp = newValue[indexA];
+    newValue[indexA] = newValue[indexB];
+    newValue[indexB] = temp;
+
+    return this.update(newValue, currentValue, { type: "swap", indexA, indexB }, options);
   };
 }

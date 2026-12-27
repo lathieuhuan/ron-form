@@ -1,29 +1,51 @@
-import type { DeepKeys, ValidationCause } from "./types";
+import type { ValidationCause } from "./types";
 
-export class RunningValidatorMap<TFormValues> {
-  private map: Map<DeepKeys<TFormValues>, ValidationCause[]> = new Map();
+export class RunningValidatorMap {
+  private map = new Map<string, Set<ValidationCause>>();
 
-  get(field: DeepKeys<TFormValues>) {
-    return this.map.get(field) || [];
+  get(name: string): ValidationCause[] {
+    const causeSet = this.map.get(name);
+
+    if (causeSet == null) {
+      return [];
+    }
+
+    return Array.from(causeSet);
   }
 
-  add(field: DeepKeys<TFormValues>, cause: ValidationCause) {
-    this.map.set(field, [...this.get(field), cause]);
+  add(name: string, cause: ValidationCause) {
+    const causeSet = this.map.get(name) ?? new Set();
+
+    causeSet.add(cause);
+    this.map.set(name, causeSet);
   }
 
-  remove(field: DeepKeys<TFormValues>, cause: ValidationCause) {
-    const causes = this.get(field);
+  remove(name: string, cause: ValidationCause): void {
+    const causeSet = this.map.get(name);
 
-    this.map.set(
-      field,
-      causes.filter((c) => c !== cause),
-    );
+    if (causeSet == null) {
+      return;
+    }
+
+    causeSet.delete(cause);
+
+    if (causeSet.size === 0) {
+      this.map.delete(name);
+    }
   }
 
-  isAnyRunning(field?: DeepKeys<TFormValues>) {
-    if (field === undefined) {
-      for (const causes of this.map.values()) {
-        if (causes.length > 0) {
+  removeWhere(predicate: (name: string) => boolean): void {
+    for (const name of this.map.keys()) {
+      if (predicate(name)) {
+        this.map.delete(name);
+      }
+    }
+  }
+
+  isAnyRunning(name?: string): boolean {
+    if (name === undefined) {
+      for (const causeSet of this.map.values()) {
+        if (causeSet.size > 0) {
           return true;
         }
       }
@@ -31,6 +53,12 @@ export class RunningValidatorMap<TFormValues> {
       return false;
     }
 
-    return this.get(field).length > 0;
+    const causeSet = this.map.get(name);
+
+    if (causeSet == null) {
+      return false;
+    }
+
+    return causeSet.size > 0;
   }
 }
