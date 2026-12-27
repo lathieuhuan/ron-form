@@ -208,7 +208,7 @@ export class FormControl<TFormValues>
     const handleAbort = () => {
       this.runningValidatorMap.remove(fieldId, cause);
 
-      const currentField = this.fieldKeyFrom(fieldId);
+      const currentField = this.fieldNameFrom(fieldId);
 
       if (currentField == null) {
         return;
@@ -243,7 +243,7 @@ export class FormControl<TFormValues>
 
     abortCtrl.signal.removeEventListener("abort", handleAbort);
 
-    const currentField = this.fieldKeyFrom(fieldId);
+    const currentField = this.fieldNameFrom(fieldId);
 
     if (abortCtrl.signal.aborted) {
       return [];
@@ -411,7 +411,7 @@ export class FormControl<TFormValues>
       );
 
       for (const removedItemId of removedItemIds) {
-        this.removeFieldIdState(removedItemId);
+        this.clearFieldTreeState(removedItemId);
       }
     }
 
@@ -423,7 +423,7 @@ export class FormControl<TFormValues>
     } = options;
 
     // TOCHECK
-    const presentFields = collectFieldPaths(value, name, [name]);
+    const presentFields = new Set(collectFieldPaths(value, name, [name]));
     const notifiedFields = new Set<DeepNames<TFormValues>>(presentFields);
 
     if (replacesArray) {
@@ -441,7 +441,7 @@ export class FormControl<TFormValues>
     if (dontValidate) {
       for (const subField of notifiedFields) {
         const subFieldValue = this.getFieldValue(subField);
-        const isPresent = presentFields.includes(subField);
+        const isPresent = presentFields.has(subField);
         const meta = this.getFieldMeta(subField);
         const newMeta: FieldMeta<TFormValues> = isPresent
           ? {
@@ -508,7 +508,7 @@ export class FormControl<TFormValues>
 
     // TOCHECK
     for (const notifiedField of notifiedFields) {
-      if (presentFields.includes(notifiedField)) {
+      if (presentFields.has(notifiedField)) {
         continue;
       }
 
@@ -637,15 +637,14 @@ export class FormControl<TFormValues>
       const errors: AllFieldErrors<TFormValues> = {};
 
       for (const fieldId of this.fieldMetaMap.keys()) {
-        const name = this.fieldKeyFrom(fieldId);
+        const name = this.fieldNameFrom(fieldId);
 
         if (name == null) {
           continue;
         }
 
         if (this.isFieldError(name)) {
-          // TOCHECK why not fieldMetaMap.entries() to get meta then access errors?
-          // errors[name] = meta.errors;
+          // call `getFieldMeta` so we can fix mismatched error paths
           errors[name] = this.getFieldMeta(name).errors;
         }
       }

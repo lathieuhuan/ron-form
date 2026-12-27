@@ -147,7 +147,7 @@ export class FieldArrayControl<
         const removedItemKey = fieldIdRegistry.remove(arrayId, mutation.index);
 
         if (removedItemKey != null) {
-          this.form.removeFieldIdState(removedItemKey);
+          this.form.clearFieldTreeState(removedItemKey);
         }
         return;
       }

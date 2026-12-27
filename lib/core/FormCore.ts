@@ -19,6 +19,7 @@ import type {
 import { clone } from "./utils/clone";
 import { createSubject, type Observer, type Subject } from "./utils/createSubject";
 import { get } from "./utils/object";
+import { Patcher } from "./utils/Patcher";
 import { toWildCardDeepName } from "./utils/toWildCardDeepName";
 
 type FieldSubjects<TFormValues, TKey extends DeepNames<TFormValues>> = Map<
@@ -153,56 +154,65 @@ export class FormCore<TFormValues> {
    * @public
    */
   getFieldMeta = <TName extends DeepNames<TFormValues>>(name: TName): FieldMeta<TFormValues> => {
+    if (this.fieldMetaMap.size === 0) {
+      return DEFAULT_META;
+    }
+
     const fieldId = this.fieldIdOf(name);
 
     if (fieldId == null) {
       return DEFAULT_META;
     }
 
-    let meta = this.fieldMetaMap.get(fieldId);
+    const meta = this.fieldMetaMap.get(fieldId);
 
     if (!meta) {
-      meta = DEFAULT_META;
-      this.fieldMetaMap.set(fieldId, meta);
+      return DEFAULT_META;
     }
 
-    // TOCHECK can we optimize this implementation?
-    let errorsChanged = false;
-    const errors = { ...meta.errors };
+    if (meta.errors === DEFAULT_META.errors) {
+      return meta;
+    }
+
+    const errorPatcher = new Patcher(meta.errors);
 
     for (const cause of ERROR_CAUSES) {
-      const currentErrors = errors[cause];
+      const currentErrors = meta.errors[cause];
 
-      if (currentErrors.some((error) => error.path !== name)) {
-        errors[cause] = currentErrors.map((error) => ({
-          ...error,
-          path: name,
-        }));
-        errorsChanged = true;
+      if (currentErrors.length === 0 || !currentErrors.some((error) => error.path !== name)) {
+        continue;
       }
+
+      const updatedErrors = currentErrors.map((error) =>
+        error.path === name ? error : { ...error, path: name },
+      );
+
+      errorPatcher.set(cause, updatedErrors);
     }
 
-    if (errorsChanged) {
-      meta = {
-        ...meta,
-        errors,
-      };
-      this.fieldMetaMap.set(fieldId, meta);
+    if (!errorPatcher.updated) {
+      return meta;
     }
 
-    return meta;
+    const updatedMeta: FieldMeta<TFormValues> = {
+      ...meta,
+      errors: errorPatcher.value,
+    };
+
+    this.fieldMetaMap.set(fieldId, updatedMeta);
+
+    return updatedMeta;
   };
 
   fieldIdOf = (name: DeepNames<TFormValues>): FieldId | null => {
     return this.fieldIdRegistry.toFieldId(name, this._values);
   };
 
-  fieldKeyFrom = (fieldId: FieldId): DeepNames<TFormValues> | null => {
+  fieldNameFrom = (fieldId: FieldId): DeepNames<TFormValues> | null => {
     return this.fieldIdRegistry.toFieldKey(fieldId, this._values);
   };
 
-  // TOCHECK rename
-  removeFieldIdState = (prefix: FieldId): void => {
+  clearFieldTreeState = (prefix: FieldId): void => {
     const isRemoved = (fieldId: FieldId) =>
       this.fieldIdRegistry.isSameOrDescendant(fieldId, prefix);
 

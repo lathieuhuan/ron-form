@@ -129,6 +129,78 @@ describe("FormCore", () => {
         },
       ]);
     });
+
+    it("does not store default meta in fieldMetaMap when reading fresh fields", () => {
+      const form = new FormCore({ defaultValues });
+
+      expect(form.getFieldMeta("name")).toBe(DEFAULT_META);
+      expect(form.fieldMetaMap.size).toBe(0);
+    });
+
+    it("returns the same meta reference on repeated reads when error paths already match", () => {
+      const form = new FormCore({ defaultValues });
+      const storedMeta = {
+        ...DEFAULT_META,
+        isTouched: true,
+        errors: {
+          ...DEFAULT_META.errors,
+          change: [
+            {
+              path: "email" as const,
+              type: "change" as const,
+              message: "Invalid email",
+              meta: {},
+            },
+          ],
+        },
+      };
+
+      form.updateAndNotifyField("email", { meta: storedMeta });
+
+      expect(form.getFieldMeta("email")).toBe(storedMeta);
+      expect(form.getFieldMeta("email")).toBe(storedMeta);
+    });
+
+    it("rewrites mismatched error paths and caches the updated meta", () => {
+      const form = new FormCore({ defaultValues });
+      const matchingBlurError = {
+        path: "email" as const,
+        type: "blur" as const,
+        message: "Blur error",
+        meta: {},
+      };
+
+      form.updateAndNotifyField("email", {
+        meta: {
+          ...DEFAULT_META,
+          errors: {
+            ...DEFAULT_META.errors,
+            change: [
+              {
+                path: "name",
+                type: "change",
+                message: "Stale path error",
+                meta: {},
+              },
+            ],
+            blur: [matchingBlurError],
+          },
+        },
+      });
+
+      const normalizedMeta = form.getFieldMeta("email");
+
+      expect(normalizedMeta.errors.change).toEqual([
+        {
+          path: "email",
+          type: "change",
+          message: "Stale path error",
+          meta: {},
+        },
+      ]);
+      expect(normalizedMeta.errors.blur[0]).toBe(matchingBlurError);
+      expect(form.getFieldMeta("email")).toBe(normalizedMeta);
+    });
   });
 
   describe("subscribeField", () => {
