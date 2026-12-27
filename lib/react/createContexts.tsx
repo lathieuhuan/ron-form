@@ -1,5 +1,3 @@
-import type { DeepNames, FormApi, FormMeta } from "@lib/core";
-import { FormControl } from "@lib/core";
 import {
   createContext,
   type ReactElement,
@@ -7,6 +5,8 @@ import {
   useContext,
   useSyncExternalStore,
 } from "react";
+import type { DeepNames, FormApi, FormMeta } from "../core";
+import { FormControl } from "../core";
 import { useForm } from "./hooks";
 import { useField } from "./hooks/useField";
 import type { ReactFieldStrictApi } from "./types";

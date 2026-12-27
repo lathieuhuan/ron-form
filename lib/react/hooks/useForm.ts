@@ -1,5 +1,5 @@
-import { type FormApi, FormControl, type FormControlOptions } from "@lib/core";
 import { useState } from "react";
+import { type FormApi, FormControl, type FormControlOptions } from "../../core";
 
 export interface UseFormOptions<TFormValues> extends FormControlOptions<TFormValues> {}
 

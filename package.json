@@ -3,9 +3,25 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js"
+    },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "import": "./dist/react/index.js"
+    }
+  },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "pnpm run build:lib && pnpm run build:demo",
+    "build:lib": "vite build --config vite.lib.config.ts && tsc -p tsconfig.lib.json",
+    "build:demo": "tsc -b && vite build",
     "lint": "biome lint .",
     "format": "biome format --write .",
     "check": "biome check .",
@@ -14,6 +30,14 @@
     "test:type": "vitest --typecheck",
     "typecheck": "tsc --noEmit --skipLibCheck -p tsconfig.app.json",
     "preview": "vite preview"
+  },
+  "peerDependencies": {
+    "react": ">=18.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
   },
   "dependencies": {
     "react": "18.2.0",

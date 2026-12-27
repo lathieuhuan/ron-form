@@ -27,7 +27,7 @@ type FieldSubjects<TFormValues, TKey extends DeepNames<TFormValues>> = Map<
 >;
 
 type TimeoutIdMapByCause = {
-  [key in ValidationCause]: Map<FieldId, NodeJS.Timeout>;
+  [key in ValidationCause]: Map<FieldId, ReturnType<typeof setTimeout>>;
 };
 
 type AbortControllerMapByCause = {

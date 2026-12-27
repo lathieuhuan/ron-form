@@ -1,6 +1,6 @@
-import type { DeepNames, FieldError, FieldState, FormControl } from "@lib/core";
-import { ERROR_CAUSES, FieldControl } from "@lib/core";
 import { useEffect, useState } from "react";
+import type { DeepNames, FieldError, FieldState, FormControl } from "../../core";
+import { ERROR_CAUSES, FieldControl } from "../../core";
 import type { UseFormFieldProps } from "../createContexts";
 import type { ReactFieldStrictApi } from "../types";
 

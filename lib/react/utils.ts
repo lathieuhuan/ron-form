@@ -1,5 +1,5 @@
-import type { DeepNames, FieldArrayApi, FormApi, FormControl } from "@lib/core";
-import { FieldArrayControl } from "@lib/core";
+import type { DeepNames, FieldArrayApi, FormApi, FormControl } from "../core";
+import { FieldArrayControl } from "../core";
 
 type FieldArrayProps<TFormValues, TKey extends DeepNames<TFormValues>> = {
   name: TKey;

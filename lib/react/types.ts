@@ -6,7 +6,7 @@ import type {
   FieldState,
   FormApi,
   HandleChangeOptions,
-} from "@lib/core";
+} from "../core";
 
 export interface ReactFieldLooseApi<TFormValues> {
   id: string;

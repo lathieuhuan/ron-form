@@ -1,5 +1,5 @@
-import type { DeepItemValue, DeepNames, FormApi } from "@lib/core";
 import { type DependencyList, useEffect, useState } from "react";
+import type { DeepItemValue, DeepNames, FormApi } from "../../core";
 
 export type CompareFunction<TFormValues, TKey extends DeepNames<TFormValues>> = (
   newItem: DeepItemValue<TFormValues, TKey>,
