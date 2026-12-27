@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FieldIdentityRegistry } from "../FieldIdentityRegistry";
+import { RonFormError } from "../RonFormError";
 
 describe("FieldIdentityRegistry", () => {
   it("keeps an item identity when its index changes", () => {
@@ -100,7 +101,7 @@ describe("FieldIdentityRegistry", () => {
     expect(registry.toFieldId("groups.0.tags.0.label", values)).toBe("groups.:1.tags.:2.label");
   });
 
-  it("returns null for property keys starting with ':'", () => {
+  it("throws UNSUPPORTED_FIELD_KEY for property keys starting with ':'", () => {
     const values = {
       ":secret": "x",
       user: { ":role": "admin" },
@@ -108,9 +109,78 @@ describe("FieldIdentityRegistry", () => {
     };
     const registry = new FieldIdentityRegistry<typeof values>();
 
-    expect(registry.toFieldId(":secret", values)).toBeNull();
-    expect(registry.toFieldId("user.:role", values)).toBeNull();
-    expect(registry.toFieldId("contacts.0.:name", values)).toBeNull();
+    const cases: Array<[keyof typeof values | "user.:role" | "contacts.0.:name", string]> = [
+      [":secret", ":secret"],
+      ["user.:role", ":role"],
+      ["contacts.0.:name", ":name"],
+    ];
+
+    for (const [path, segment] of cases) {
+      let caught: unknown;
+      try {
+        registry.toFieldId(path as never, values);
+      } catch (e) {
+        caught = e;
+      }
+
+      expect(caught).toBeInstanceOf(RonFormError);
+      expect(caught).toMatchObject({
+        code: "UNSUPPORTED_FIELD_KEY",
+        context: { path, segment },
+      });
+    }
+  });
+
+  it("throws INTERNAL_INVARIANT for malformed item segments in toFieldKey", () => {
+    const values = {
+      user: { name: "Alice" },
+      contacts: [{ name: "A" }],
+    };
+    const registry = new FieldIdentityRegistry<typeof values>();
+    registry.prepareArray("contacts", values);
+
+    for (const malformedId of [
+      "contacts.:abc.name",
+      "contacts.:.name",
+      "contacts.:-1.name",
+      "user.:bad",
+    ]) {
+      let caught: unknown;
+      try {
+        registry.toFieldKey(malformedId, values);
+      } catch (e) {
+        caught = e;
+      }
+
+      expect(caught).toBeInstanceOf(RonFormError);
+      expect(caught).toMatchObject({
+        code: "INTERNAL_INVARIANT",
+        context: {
+          operation: "toFieldKey",
+          fieldId: malformedId,
+        },
+      });
+    }
+  });
+
+  it("throws INTERNAL_INVARIANT when remove, move, or swap are called on unprepared arrays or out-of-bounds indices", () => {
+    const values = {
+      contacts: [{ name: "A" }, { name: "B" }],
+    };
+    const registry = new FieldIdentityRegistry<typeof values>();
+
+    expect(() => registry.remove("contacts", 0)).toThrow(RonFormError);
+    expect(() => registry.move("contacts", 0, 1)).toThrow(RonFormError);
+    expect(() => registry.swap("contacts", 0, 1)).toThrow(RonFormError);
+
+    const arrayId = registry.prepareArray("contacts", values) as string;
+
+    expect(() => registry.remove(arrayId, -1)).toThrow(RonFormError);
+    expect(() => registry.remove(arrayId, 2)).toThrow(RonFormError);
+    expect(() => registry.move(arrayId, -1, 1)).toThrow(RonFormError);
+    expect(() => registry.move(arrayId, 0, 2)).toThrow(RonFormError);
+    expect(() => registry.swap(arrayId, -1, 0)).toThrow(RonFormError);
+    expect(() => registry.swap(arrayId, 0, 2)).toThrow(RonFormError);
   });
 
   it("checks descendant boundaries accurately for multi-digit item ids", () => {

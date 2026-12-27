@@ -186,6 +186,17 @@ export class FormControl<TFormValues>
       result = await spec.validator(spec.value, this);
     } catch (e) {
       result = parseRawError(e);
+      this._emitDiagnostic(() => ({
+        code: "ASYNC_VALIDATOR_THREW",
+        severity: "warn",
+        message: `Async "${spec.cause}" validator for field "${spec.name}" threw an error.`,
+        path: spec.name,
+        context: {
+          path: spec.name,
+          cause: spec.cause,
+          error: e,
+        },
+      }));
     }
 
     return result;
@@ -386,10 +397,21 @@ export class FormControl<TFormValues>
     const clonedValue = isPlainObject(value) ? clone(value) : value;
     const oldValues = clone(this._values);
 
-    const success = set(this._values as AnyObject, name, clonedValue);
+    const setResult = set(this._values as AnyObject, name, clonedValue);
 
-    if (!success) {
-      console.error(`Field ${name} not found in form values`);
+    if (!setResult.ok) {
+      this._emitDiagnostic(() => ({
+        code: "SET_VALUE_FAILED",
+        severity: "error",
+        message: `Failed to set field "${name}" (${setResult.reason}).`,
+        path: name,
+        context: {
+          path: name,
+          reason: setResult.reason,
+          ...(setResult.segment !== undefined ? { segment: setResult.segment } : {}),
+          ...(setResult.cause !== undefined ? { cause: setResult.cause } : {}),
+        },
+      }));
       return false;
     }
 
@@ -442,21 +464,27 @@ export class FormControl<TFormValues>
       for (const subField of notifiedFields) {
         const subFieldValue = this.getFieldValue(subField);
         const isPresent = presentFields.has(subField);
-        const meta = this.getFieldMeta(subField);
-        const newMeta: FieldMeta<TFormValues> = isPresent
-          ? {
-              ...meta,
-              isTouched: dontTouch ? meta.isTouched : true,
-              isDirty: dontDirty ? meta.isDirty : true,
-              isValidating: false,
-            }
-          : DEFAULT_META;
-        // TOCHECK
 
-        this.updateAndNotifyField(subField, {
-          value: subFieldValue,
-          meta: newMeta,
-        });
+        if (isPresent) {
+          const meta = this.getFieldMeta(subField);
+          const newMeta: FieldMeta<TFormValues> = {
+            ...meta,
+            isTouched: dontTouch ? meta.isTouched : true,
+            isDirty: dontDirty ? meta.isDirty : true,
+            isValidating: false,
+          };
+
+          this.updateAndNotifyField(subField, {
+            value: subFieldValue,
+            meta: newMeta,
+          });
+        } else {
+          this.fieldSubjects.get(subField)?.next({
+            value: subFieldValue,
+            meta: DEFAULT_META,
+          });
+        }
+
         this.valueSubjects.get(subField)?.next({
           value: subFieldValue,
           oldValue: get(oldValues, subField),
@@ -514,7 +542,7 @@ export class FormControl<TFormValues>
 
       const subFieldValue = this.getFieldValue(notifiedField);
 
-      this.updateAndNotifyField(notifiedField, {
+      this.fieldSubjects.get(notifiedField)?.next({
         value: subFieldValue,
         meta: DEFAULT_META,
       });

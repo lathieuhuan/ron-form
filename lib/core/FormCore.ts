@@ -11,6 +11,9 @@ import type {
   FieldMeta,
   FieldState,
   FormAsyncValidators,
+  FormDevEvent,
+  FormDiagnostic,
+  FormDiagnosticInput,
   FormValidators,
   ValidationCause,
   Validator,
@@ -82,6 +85,7 @@ export class FormCore<TFormValues> {
   runningValidatorMap = new RunningValidatorMap();
 
   fieldSubjects: FieldSubjects<TFormValues, DeepNames<TFormValues>> = new Map();
+  _devBus: Subject<FormDevEvent> = createSubject<FormDevEvent>();
 
   constructor({
     defaultValues,
@@ -110,6 +114,30 @@ export class FormCore<TFormValues> {
   get values() {
     return this._values;
   }
+
+  _hasDevObservers = (): boolean => {
+    return this._devBus.observers.length > 0;
+  };
+
+  _emitDevEvent = (factory: () => FormDevEvent): void => {
+    this._devBus.next(factory);
+  };
+
+  _emitDiagnostic = (factory: () => FormDiagnosticInput): void => {
+    this._emitDevEvent(() => {
+      const timestamp = Date.now();
+      const diagnostic: FormDiagnostic = {
+        ...factory(),
+        timestamp,
+      };
+
+      return {
+        type: "diagnostic",
+        diagnostic,
+        timestamp,
+      };
+    });
+  };
 
   validationSpec = <TName extends DeepNames<TFormValues>>(
     cause: ValidationCause,
@@ -155,6 +183,7 @@ export class FormCore<TFormValues> {
    */
   getFieldMeta = <TName extends DeepNames<TFormValues>>(name: TName): FieldMeta<TFormValues> => {
     if (this.fieldMetaMap.size === 0) {
+      this.fieldIdRegistry.assertValidFieldPath(name);
       return DEFAULT_META;
     }
 
@@ -305,6 +334,16 @@ export class FormCore<TFormValues> {
 
     if (fieldId != null) {
       this.fieldMetaMap.set(fieldId, meta);
+    } else if (meta !== DEFAULT_META) {
+      this._emitDiagnostic(() => ({
+        code: "META_FIELD_UNRESOLVABLE",
+        severity: "warn",
+        message: `Cannot persist metadata for unresolvable field path "${name}".`,
+        path: name,
+        context: {
+          path: name,
+        },
+      }));
     }
 
     this.fieldSubjects.get(name)?.next({

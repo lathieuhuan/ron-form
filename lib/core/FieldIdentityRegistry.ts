@@ -1,3 +1,4 @@
+import { RonFormError } from "./RonFormError";
 import type { AnyObject, DeepNames } from "./types";
 
 import { get } from "./utils/object";
@@ -41,6 +42,23 @@ function joinSegment(prefix: FieldId, segment: string): FieldId {
   return prefix ? `${prefix}.${segment}` : segment;
 }
 
+function assertValidFieldPathSegments(path: string, segments: string[]): void {
+  const unsupportedSegment = segments.find(isItemSegment);
+
+  if (unsupportedSegment !== undefined) {
+    throw new RonFormError(
+      "UNSUPPORTED_FIELD_KEY",
+      `Field path "${path}" contains unsupported segment "${unsupportedSegment}" starting with "${ITEM_PREFIX}".`,
+      {
+        context: {
+          path,
+          segment: unsupportedSegment,
+        },
+      },
+    );
+  }
+}
+
 export class FieldIdentityRegistry<TFormValues> {
   private arrayItemIds = new Map<FieldId, number[]>();
   private itemId = 1;
@@ -49,12 +67,14 @@ export class FieldIdentityRegistry<TFormValues> {
     return this.itemId++;
   }
 
+  assertValidFieldPath(path: DeepNames<TFormValues>): void {
+    assertValidFieldPathSegments(path, path.split("."));
+  }
+
   toFieldId(path: DeepNames<TFormValues>, values: TFormValues): FieldId | null {
     const pathSegments = path.split(".");
 
-    if (pathSegments.some(isItemSegment)) {
-      return null;
-    }
+    assertValidFieldPathSegments(path, pathSegments);
 
     let fieldId: FieldId = "";
     let current: unknown = values;
@@ -106,13 +126,23 @@ export class FieldIdentityRegistry<TFormValues> {
         continue;
       }
 
-      if (!Array.isArray(current)) {
-        return null;
-      }
-
       const itemId = parseItemId(segment);
 
       if (itemId == null) {
+        throw new RonFormError(
+          "INTERNAL_INVARIANT",
+          `Malformed FieldId "${fieldId}": invalid item segment "${segment}".`,
+          {
+            context: {
+              operation: "toFieldKey",
+              fieldId,
+              details: `Invalid item segment "${segment}"`,
+            },
+          },
+        );
+      }
+
+      if (!Array.isArray(current)) {
         return null;
       }
 
@@ -170,11 +200,35 @@ export class FieldIdentityRegistry<TFormValues> {
     return this.itemFieldId(arrayId, itemId);
   }
 
-  remove(arrayId: FieldId, index: number): FieldId | null {
+  remove(arrayId: FieldId, index: number): FieldId {
     const itemIds = this.arrayItemIds.get(arrayId);
 
-    if (itemIds == null || index < 0 || index >= itemIds.length) {
-      return null;
+    if (itemIds == null) {
+      throw new RonFormError(
+        "INTERNAL_INVARIANT",
+        `Cannot remove item from unprepared array "${arrayId}".`,
+        {
+          context: {
+            operation: "remove",
+            arrayId,
+            details: `Array "${arrayId}" is not prepared in FieldIdentityRegistry`,
+          },
+        },
+      );
+    }
+
+    if (!Number.isInteger(index) || index < 0 || index >= itemIds.length) {
+      throw new RonFormError(
+        "INTERNAL_INVARIANT",
+        `Cannot remove index ${index} from array "${arrayId}" of length ${itemIds.length}.`,
+        {
+          context: {
+            operation: "remove",
+            arrayId,
+            details: `Index ${index} out of bounds for length ${itemIds.length}`,
+          },
+        },
+      );
     }
 
     const [itemId] = itemIds.splice(index, 1);
@@ -189,7 +243,38 @@ export class FieldIdentityRegistry<TFormValues> {
     const itemIds = this.arrayItemIds.get(arrayId);
 
     if (itemIds == null) {
-      return;
+      throw new RonFormError(
+        "INTERNAL_INVARIANT",
+        `Cannot move item in unprepared array "${arrayId}".`,
+        {
+          context: {
+            operation: "move",
+            arrayId,
+            details: `Array "${arrayId}" is not prepared in FieldIdentityRegistry`,
+          },
+        },
+      );
+    }
+
+    if (
+      !Number.isInteger(fromIndex) ||
+      fromIndex < 0 ||
+      fromIndex >= itemIds.length ||
+      !Number.isInteger(toIndex) ||
+      toIndex < 0 ||
+      toIndex >= itemIds.length
+    ) {
+      throw new RonFormError(
+        "INTERNAL_INVARIANT",
+        `Cannot move item from ${fromIndex} to ${toIndex} in array "${arrayId}" of length ${itemIds.length}.`,
+        {
+          context: {
+            operation: "move",
+            arrayId,
+            details: `Indices (${fromIndex}, ${toIndex}) out of bounds for length ${itemIds.length}`,
+          },
+        },
+      );
     }
 
     const [itemId] = itemIds.splice(fromIndex, 1);
@@ -200,7 +285,38 @@ export class FieldIdentityRegistry<TFormValues> {
     const itemIds = this.arrayItemIds.get(arrayId);
 
     if (itemIds == null) {
-      return;
+      throw new RonFormError(
+        "INTERNAL_INVARIANT",
+        `Cannot swap items in unprepared array "${arrayId}".`,
+        {
+          context: {
+            operation: "swap",
+            arrayId,
+            details: `Array "${arrayId}" is not prepared in FieldIdentityRegistry`,
+          },
+        },
+      );
+    }
+
+    if (
+      !Number.isInteger(indexA) ||
+      indexA < 0 ||
+      indexA >= itemIds.length ||
+      !Number.isInteger(indexB) ||
+      indexB < 0 ||
+      indexB >= itemIds.length
+    ) {
+      throw new RonFormError(
+        "INTERNAL_INVARIANT",
+        `Cannot swap indices (${indexA}, ${indexB}) in array "${arrayId}" of length ${itemIds.length}.`,
+        {
+          context: {
+            operation: "swap",
+            arrayId,
+            details: `Indices (${indexA}, ${indexB}) out of bounds for length ${itemIds.length}`,
+          },
+        },
+      );
     }
 
     [itemIds[indexA], itemIds[indexB]] = [itemIds[indexB], itemIds[indexA]];
