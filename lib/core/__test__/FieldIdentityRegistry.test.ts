@@ -84,4 +84,55 @@ describe("FieldIdentityRegistry", () => {
     expect(newNameId).not.toBe(oldNameId);
     expect(registry.toFieldKey(oldNameId as string, values)).toBeNull();
   });
+
+  it("encodes field ids using property.:id segments", () => {
+    const values = {
+      user: { name: "Alice" },
+      groups: [
+        {
+          tags: [{ label: "A" }],
+        },
+      ],
+    };
+    const registry = new FieldIdentityRegistry<typeof values>();
+
+    expect(registry.toFieldId("user.name", values)).toBe("user.name");
+    expect(registry.toFieldId("groups.0.tags.0.label", values)).toBe("groups.:1.tags.:2.label");
+  });
+
+  it("returns null for property keys starting with ':'", () => {
+    const values = {
+      ":secret": "x",
+      user: { ":role": "admin" },
+      contacts: [{ ":name": "A" }],
+    };
+    const registry = new FieldIdentityRegistry<typeof values>();
+
+    expect(registry.toFieldId(":secret", values)).toBeNull();
+    expect(registry.toFieldId("user.:role", values)).toBeNull();
+    expect(registry.toFieldId("contacts.0.:name", values)).toBeNull();
+  });
+
+  it("checks descendant boundaries accurately for multi-digit item ids", () => {
+    const values = {
+      groups: Array.from({ length: 10 }, (_, index) => ({
+        tags: [{ label: `Tag ${index}` }],
+      })),
+    };
+    const registry = new FieldIdentityRegistry<typeof values>();
+    const groupsId = registry.prepareArray("groups", values);
+    const firstItemPrefix = "groups.:1";
+    const tenthLabelId = registry.toFieldId("groups.9.tags.0.label", values);
+
+    expect(groupsId).toBe("groups");
+    expect(tenthLabelId).toBe("groups.:10.tags.:11.label");
+    expect(registry.isSameOrDescendant(firstItemPrefix, firstItemPrefix)).toBe(true);
+    expect(registry.isSameOrDescendant("groups.:1.tags", firstItemPrefix)).toBe(true);
+    expect(registry.isSameOrDescendant(tenthLabelId as string, firstItemPrefix)).toBe(false);
+
+    registry.remove(groupsId as string, 0);
+    values.groups.splice(0, 1);
+
+    expect(registry.toFieldKey(tenthLabelId as string, values)).toBe("groups.8.tags.0.label");
+  });
 });

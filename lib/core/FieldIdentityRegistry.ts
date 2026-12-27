@@ -2,45 +2,43 @@ import type { AnyObject, DeepNames } from "./types";
 
 import { get } from "./utils/object";
 
-type PropertySegment = {
-  type: "property";
-  value: string;
-};
-
-type ItemSegment = {
-  type: "item";
-  value: number;
-};
-
-type IdentitySegment = PropertySegment | ItemSegment;
+const ITEM_PREFIX = ":";
 
 /**
- * If every segment is a property: `key.nestedKey.etc`.
- * Otherwise: `JSON.stringify(segments)`.
+ * Dot-separated field identity path.
+ * Property segments use their key name; array item segments use `:<id>` (e.g. `contacts.:1.name`).
+ * Property keys starting with `:` are not supported.
  */
 export type FieldId = string;
 
-function encode(segments: IdentitySegment[]): FieldId {
-  if (segments.every((segment) => segment.type === "property")) {
-    return segments.map((segment) => segment.value).join(".");
-  }
-
-  return JSON.stringify(segments);
-}
-
-function decode(fieldId: FieldId): IdentitySegment[] {
-  if (!fieldId.startsWith("[")) {
-    return fieldId.split(".").map((value) => ({
-      type: "property",
-      value,
-    }));
-  }
-
-  return JSON.parse(fieldId) as IdentitySegment[];
-}
-
 function isIndex(value: string): boolean {
   return /^\d+$/.test(value);
+}
+
+function isItemSegment(segment: string): boolean {
+  return segment.startsWith(ITEM_PREFIX);
+}
+
+function formatItemSegment(itemId: number): string {
+  return `${ITEM_PREFIX}${itemId}`;
+}
+
+function parseItemId(segment: string): number | null {
+  if (!isItemSegment(segment)) {
+    return null;
+  }
+
+  const rawId = segment.slice(ITEM_PREFIX.length);
+
+  if (!isIndex(rawId)) {
+    return null;
+  }
+
+  return Number(rawId);
+}
+
+function joinSegment(prefix: FieldId, segment: string): FieldId {
+  return prefix ? `${prefix}.${segment}` : segment;
 }
 
 export class FieldIdentityRegistry<TFormValues> {
@@ -53,7 +51,12 @@ export class FieldIdentityRegistry<TFormValues> {
 
   toFieldId(path: DeepNames<TFormValues>, values: TFormValues): FieldId | null {
     const pathSegments = path.split(".");
-    const idSegments: IdentitySegment[] = [];
+
+    if (pathSegments.some(isItemSegment)) {
+      return null;
+    }
+
+    let fieldId: FieldId = "";
     let current: unknown = values;
 
     for (const pathSegment of pathSegments) {
@@ -64,21 +67,14 @@ export class FieldIdentityRegistry<TFormValues> {
           return null;
         }
 
-        const arrayKey = encode(idSegments);
-        const itemIds = this.ensureItemIds(arrayKey, current.length);
+        const itemIds = this.ensureItemIds(fieldId, current.length);
 
-        idSegments.push({
-          type: "item",
-          value: itemIds[index],
-        });
+        fieldId = joinSegment(fieldId, formatItemSegment(itemIds[index]));
         current = current[index];
         continue;
       }
 
-      idSegments.push({
-        type: "property",
-        value: pathSegment,
-      });
+      fieldId = joinSegment(fieldId, pathSegment);
 
       if (current == null || typeof current !== "object") {
         current = undefined;
@@ -87,24 +83,24 @@ export class FieldIdentityRegistry<TFormValues> {
       }
     }
 
-    return encode(idSegments);
+    return fieldId;
   }
 
   toFieldKey(fieldId: FieldId, values: TFormValues): DeepNames<TFormValues> | null {
-    const idSegments = decode(fieldId);
+    const segments = fieldId.split(".");
     const publicSegments: string[] = [];
-    const stableSegments: IdentitySegment[] = [];
+    let stableId: FieldId = "";
     let current: unknown = values;
 
-    for (const segment of idSegments) {
-      if (segment.type === "property") {
-        publicSegments.push(segment.value);
-        stableSegments.push(segment);
+    for (const segment of segments) {
+      if (!isItemSegment(segment)) {
+        publicSegments.push(segment);
+        stableId = joinSegment(stableId, segment);
 
         if (current == null || typeof current !== "object") {
           current = undefined;
         } else {
-          current = (current as AnyObject)[segment.value];
+          current = (current as AnyObject)[segment];
         }
 
         continue;
@@ -114,15 +110,21 @@ export class FieldIdentityRegistry<TFormValues> {
         return null;
       }
 
-      const itemIds = this.arrayItemIds.get(encode(stableSegments));
-      const index = itemIds?.indexOf(segment.value) ?? -1;
+      const itemId = parseItemId(segment);
+
+      if (itemId == null) {
+        return null;
+      }
+
+      const itemIds = this.arrayItemIds.get(stableId);
+      const index = itemIds?.indexOf(itemId) ?? -1;
 
       if (index < 0 || index >= current.length) {
         return null;
       }
 
       publicSegments.push(String(index));
-      stableSegments.push(segment);
+      stableId = joinSegment(stableId, segment);
       current = current[index];
     }
 
@@ -221,18 +223,15 @@ export class FieldIdentityRegistry<TFormValues> {
   }
 
   isSameOrDescendant(fieldId: FieldId, prefix: FieldId): boolean {
-    const segments = decode(fieldId);
-    const prefixSegments = decode(prefix);
-
-    if (segments.length < prefixSegments.length) {
-      return false;
+    if (fieldId === prefix) {
+      return true;
     }
 
-    return prefixSegments.every((segment, index) => {
-      const candidate = segments[index];
+    if (prefix === "") {
+      return fieldId.length > 0;
+    }
 
-      return candidate.type === segment.type && candidate.value === segment.value;
-    });
+    return fieldId.startsWith(`${prefix}.`);
   }
 
   clear(): void {
@@ -253,13 +252,7 @@ export class FieldIdentityRegistry<TFormValues> {
   }
 
   private itemFieldId(arrayId: FieldId, itemId: number): FieldId {
-    return encode([
-      ...decode(arrayId),
-      {
-        type: "item",
-        value: itemId,
-      },
-    ]);
+    return joinSegment(arrayId, formatItemSegment(itemId));
   }
 
   private removeArrayDescendants(itemKey: FieldId): void {
