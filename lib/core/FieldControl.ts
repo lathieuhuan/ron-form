@@ -35,13 +35,7 @@ export class FieldControl<TFormValues, TName extends DeepNames<TFormValues>> {
     const { fieldId } = validationSpec;
 
     if (fieldId != null) {
-      const timeoutId = form.timeoutIdMaps.blur.get(fieldId);
-
-      clearTimeout(timeoutId);
-      form.timeoutIdMaps.blur.delete(fieldId);
-
-      form.abortCtrlMaps.blur.get(fieldId)?.abort();
-      form.abortCtrlMaps.blur.delete(fieldId);
+      form.cancelAsyncValidation("blur", fieldId);
     }
 
     // TODO add an option to validate async even if there are sync errors

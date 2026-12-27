@@ -1,4 +1,5 @@
 import { DEFAULT_CHANGE_CAUSE, DEFAULT_FORM_META, DEFAULT_META, ERROR_CAUSES } from "./constants";
+import type { FieldId } from "./FieldIdentityRegistry";
 import type { AsyncValidationSpec, FormCoreOptions, ValidationSpec } from "./FormCore";
 import { FormCore } from "./FormCore";
 import { RunningValidatorMap } from "./RunningValidatorMap";
@@ -10,6 +11,7 @@ import type {
   FieldErrors,
   FieldMeta,
   FieldState,
+  FormApi,
   Noop,
   SetFieldValueOptions,
   Updater,
@@ -57,7 +59,10 @@ export interface FormControlOptions<TFormValues> extends FormCoreOptions<TFormVa
   onSubmitFailed?: (data: OnSubmitFailedData<TFormValues>) => void;
 }
 
-export class FormControl<TFormValues> extends FormCore<TFormValues> {
+export class FormControl<TFormValues>
+  extends FormCore<TFormValues>
+  implements FormApi<TFormValues>
+{
   onSubmit?: FormControlOptions<TFormValues>["onSubmit"];
   onSubmitFailed?: FormControlOptions<TFormValues>["onSubmitFailed"];
 
@@ -271,6 +276,17 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
     return errors;
   };
 
+  cancelAsyncValidation = (cause: ValidationCause, fieldId: FieldId) => {
+    const timeoutIds = this.timeoutIdMaps[cause];
+    const abortCtrls = this.abortCtrlMaps[cause];
+
+    clearTimeout(timeoutIds.get(fieldId));
+    timeoutIds.delete(fieldId);
+
+    abortCtrls.get(fieldId)?.abort();
+    abortCtrls.delete(fieldId);
+  };
+
   /**
    * @public
    */
@@ -285,15 +301,11 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
       return [];
     }
 
-    const timeoutIds = this.timeoutIdMaps[cause];
-
-    clearTimeout(timeoutIds.get(fieldId));
-    timeoutIds.delete(fieldId);
+    this.cancelAsyncValidation(cause, fieldId);
 
     const abortCtrls = this.abortCtrlMaps[cause];
     const abortCtrl = new AbortController();
 
-    abortCtrls.get(fieldId)?.abort();
     abortCtrls.set(fieldId, abortCtrl);
 
     this.meta.set({ isValidating: true });
@@ -322,18 +334,13 @@ export class FormControl<TFormValues> extends FormCore<TFormValues> {
     const timeoutIds = this.timeoutIdMaps[cause];
     const abortCtrls = this.abortCtrlMaps[cause];
 
-    let timeoutId = timeoutIds.get(fieldId);
-
-    if (timeoutId !== undefined) {
-      clearTimeout(timeoutId);
-    }
+    this.cancelAsyncValidation(cause, fieldId);
 
     const abortCtrl = new AbortController();
 
-    abortCtrls.get(fieldId)?.abort();
     abortCtrls.set(fieldId, abortCtrl);
 
-    timeoutId = setTimeout(async () => {
+    const timeoutId = setTimeout(async () => {
       if (abortCtrl.signal.aborted) {
         return;
       }

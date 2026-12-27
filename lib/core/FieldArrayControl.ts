@@ -1,7 +1,14 @@
 import { DEFAULT_CHANGE_CAUSE } from "./constants";
 import type { FieldId } from "./FieldIdentityRegistry";
 import type { FormControl } from "./FormControl";
-import type { AnyObject, ArrayUpdateOptions, DeepItemValue, DeepNames, DeepValue } from "./types";
+import type {
+  AnyObject,
+  ArrayUpdateOptions,
+  DeepItemValue,
+  DeepNames,
+  DeepValue,
+  FieldArrayApi,
+} from "./types";
 import { clone } from "./utils/clone";
 import { collectFieldPaths } from "./utils/collectFieldPaths";
 import { get, set } from "./utils/object";
@@ -18,7 +25,8 @@ export class FieldArrayControl<
   TFormValues,
   TName extends DeepNames<TFormValues>,
   TItemValue = DeepItemValue<TFormValues, TName>,
-> {
+> implements FieldArrayApi<TFormValues, TName, TItemValue>
+{
   name: TName;
   form: FormControl<TFormValues>;
 
