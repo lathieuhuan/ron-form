@@ -43,9 +43,7 @@ export type ValidationSpec<TFormValues, TName extends DeepNames<TFormValues>> = 
 
 export type AsyncValidationSpec<TFormValues, TName extends DeepNames<TFormValues>> = {
   cause: ValidationCause;
-  // TOCHECK do we need name?
   name: TName;
-  fieldId: FieldId | null;
   value: DeepValue<TFormValues, TName>;
   validator: AsyncValidator<TFormValues, TName> | undefined;
 };
@@ -137,7 +135,6 @@ export class FormCore<TFormValues> {
     return {
       cause,
       name,
-      fieldId: this.fieldIdOf(name),
       value,
       validator: this.asyncValidators[cause][validatorKey],
     };

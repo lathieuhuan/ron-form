@@ -117,22 +117,6 @@ export class FormControl<TFormValues>
     return transformErrors(spec.name, spec.cause, spec.validator(spec.value, this));
   };
 
-  _runAsyncValidator = async <TField extends DeepNames<TFormValues>>(
-    spec: AsyncValidationSpec<TFormValues, TField>,
-  ): Promise<FieldError<TField>[]> => {
-    if (spec.validator == null) return [];
-
-    let result: ValidationResult;
-
-    try {
-      result = await spec.validator(spec.value, this);
-    } catch (e) {
-      result = parseRawError(e);
-    }
-
-    return transformErrors(spec.name, `${spec.cause}Async`, result);
-  };
-
   _validateSync = <TField extends DeepNames<TFormValues>>(
     spec: ValidationSpec<TFormValues, TField>,
     options: ValidateSyncOptions,
@@ -191,20 +175,33 @@ export class FormControl<TFormValues>
     return meta.errors[cause] as FieldError<TField>[];
   };
 
+  _runAsyncValidator = async <TField extends DeepNames<TFormValues>>(
+    spec: AsyncValidationSpec<TFormValues, TField>,
+  ): Promise<ValidationResult> => {
+    if (spec.validator == null) return [];
+
+    let result: ValidationResult;
+
+    try {
+      result = await spec.validator(spec.value, this);
+    } catch (e) {
+      result = parseRawError(e);
+    }
+
+    return result;
+  };
+
   _validateAsync = async <TField extends DeepNames<TFormValues>>(
     spec: AsyncValidationSpec<TFormValues, TField>,
     abortCtrl: AbortController,
   ): Promise<FieldError<TField>[]> => {
-    if (spec.validator == null || spec.fieldId == null) {
+    const fieldId = this.fieldIdOf(spec.name);
+
+    if (spec.validator == null || fieldId == null) {
       return [];
     }
 
-    const { fieldId, cause } = spec;
-    const initialField = this.fieldKeyFrom(fieldId);
-
-    if (initialField == null) {
-      return [];
-    }
+    const { cause } = spec;
 
     this.runningValidatorMap.add(fieldId, cause);
 
@@ -235,14 +232,14 @@ export class FormControl<TFormValues>
 
     {
       // Turn on isValidating
-      const { success, result } = update(this.getFieldMeta(initialField), "isValidating", true);
+      const { success, result } = update(this.getFieldMeta(spec.name), "isValidating", true);
 
       if (success) {
-        this.updateAndNotifyField(initialField, { meta: result });
+        this.updateAndNotifyField(spec.name, { meta: result });
       }
     }
 
-    const resolvedErrors = await this._runAsyncValidator(spec);
+    const result = await this._runAsyncValidator(spec);
 
     abortCtrl.signal.removeEventListener("abort", handleAbort);
 
@@ -258,10 +255,11 @@ export class FormControl<TFormValues>
       return [];
     }
 
-    const errors = resolvedErrors.map((error) => ({
-      ...error,
-      path: currentField,
-    })) as FieldError<TField>[];
+    const errors = transformErrors(
+      currentField,
+      `${spec.cause}Async`,
+      result,
+    ) as FieldError<TField>[];
 
     this.runningValidatorMap.remove(fieldId, cause);
 
@@ -302,7 +300,7 @@ export class FormControl<TFormValues>
     cause: ValidationCause,
   ): Promise<FieldError<TField>[]> => {
     const validationSpec = this.asyncValidationSpec(cause, name);
-    const { fieldId } = validationSpec;
+    const fieldId = this.fieldIdOf(name);
 
     if (fieldId == null) {
       return [];
@@ -333,11 +331,13 @@ export class FormControl<TFormValues>
   scheduleAsyncValidation = <TField extends DeepNames<TFormValues>>(
     spec: AsyncValidationSpec<TFormValues, TField>,
   ) => {
-    if (spec.validator == null || spec.fieldId == null) {
+    const fieldId = this.fieldIdOf(spec.name);
+
+    if (spec.validator == null || fieldId == null) {
       return null;
     }
 
-    const { fieldId, cause } = spec;
+    const { cause } = spec;
     const timeoutIds = this.timeoutIdMaps[cause];
     const abortCtrls = this.abortCtrlMaps[cause];
 

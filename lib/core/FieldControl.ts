@@ -31,7 +31,7 @@ export class FieldControl<TFormValues, TName extends DeepNames<TFormValues>>
     // - there is no running async validation
     // - there is no upcoming async validation
     const validationSpec = form.asyncValidationSpec("blur", name);
-    const { fieldId } = validationSpec;
+    const fieldId = form.fieldIdOf(validationSpec.name);
 
     if (fieldId != null) {
       form.cancelAsyncValidation("blur", fieldId);
