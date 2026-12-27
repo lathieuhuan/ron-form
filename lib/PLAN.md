@@ -51,6 +51,6 @@
 ## Side to-dos
 
 - [ ] Test clearing values (`undefined` / `null`)
-- [ ] Decide public vs internal APIs (`_` prefix / `private` / `@internal` with `stripInternal`, `FormControl implements FormApi`) and narrow cross-control internal access
+- [ ] Decide public vs internal APIs (`_` prefix / `private`, `FormControl implements FormApi`) and narrow cross-control internal access
 - [ ] Add unit tests for `lib/react` (hooks and `createContexts`)
 - [ ] Add type tests (`.test-d.ts` / `.test-d.tsx`) for `lib/core` types and `lib/react` bindings

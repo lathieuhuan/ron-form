@@ -66,15 +66,15 @@ interface FieldError<TKey> {
 
 Because TypeScript has no package-private (`internal`) modifier, visibility across `lib/` follows three tiers:
 
-| Tier             | Convention                      | Audience                                               |
-| ---------------- | ------------------------------- | ------------------------------------------------------ |
-| Public           | No prefix, typed via `*Api`     | External consumers (`FormApi`, `FieldArrayApi`, hooks) |
-| Library-internal | `_` prefix + `/** @internal */` | Sibling controls & adapters inside `lib/`              |
-| Class-private    | `private` keyword               | Only the declaring class                               |
+| Tier             | Convention                  | Audience                                               |
+| ---------------- | --------------------------- | ------------------------------------------------------ |
+| Public           | No prefix, typed via `*Api` | External consumers (`FormApi`, `FieldArrayApi`, hooks) |
+| Library-internal | `_` prefix                  | Sibling controls & adapters inside `lib/`              |
+| Class-private    | `private` keyword           | Only the declaring class                               |
 
 **Guidelines:**
 
 - **Public surface**: Expose public interfaces (e.g., `FormApi<TFormValues>`) at adapter boundaries rather than concrete control classes where possible, and keep control classes aligned with their interfaces (`implements FormApi<TFormValues>`).
-- **Library-internal (`_` + `@internal`)**: Use `_`-prefixed members for methods/properties shared across sibling classes (`FormCore`, `FormControl`, `FieldControl`, `FieldArrayControl`). Annotate them with `/** @internal */` so TypeScript strips them from emitted `dist/**/*.d.ts` declarations when `stripInternal: true` is enabled in `tsconfig.lib.json`.
+- **Library-internal (`_`)**: Use `_`-prefixed members for methods/properties shared across sibling classes (`FormCore`, `FormControl`, `FieldControl`, `FieldArrayControl`).
 - **Encapsulate invariants**: Prefer calling a control's internal `_` helper methods rather than directly mutating another control's raw internal maps or state.
 - **Class-private (`private`)**: Use `private` for state and helpers that no other class in `lib/` needs to access.

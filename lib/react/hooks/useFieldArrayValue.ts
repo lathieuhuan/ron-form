@@ -1,5 +1,5 @@
 import { type DependencyList, useEffect, useState } from "react";
-import type { DeepItemValue, DeepNames, FormApi } from "../../core";
+import type { DeepItemValue, DeepNames, FormApi, FormControl } from "../../core";
 
 export type CompareFunction<TFormValues, TKey extends DeepNames<TFormValues>> = (
   newItem: DeepItemValue<TFormValues, TKey>,
@@ -28,7 +28,7 @@ export function useFieldArrayValue<TFormValues, TKey extends DeepNames<TFormValu
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: ignore
   useEffect(() => {
-    return form.subscribeFieldValue(name, (data) => {
+    return (form as FormControl<TFormValues>).subscribeFieldValue(name, (data) => {
       const { value, oldValue } = data;
 
       if (!Array.isArray(value) || !Array.isArray(oldValue)) {

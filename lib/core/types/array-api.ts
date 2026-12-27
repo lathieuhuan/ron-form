@@ -1,10 +1,6 @@
 import type { ChangeCause } from "./form-api";
 import type { DeepNames, DeepValue } from "./name-value";
 
-export type ArrayChangeData<TFormValues, TField extends DeepNames<TFormValues>> = {
-  value: DeepValue<TFormValues, TField>;
-};
-
 export type ArrayUpdateOptions = {
   /** If true, skip array validation. Item validators are not run by array mutations. */
   dontValidate?: boolean;

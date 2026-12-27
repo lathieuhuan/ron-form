@@ -1,4 +1,4 @@
-import type { FormControl } from "../FormControl";
+import type { FormCoreOptions } from "../FormCore";
 import type { DeepNames, DeepValue } from "./name-value";
 import type { FieldMeta, FieldState, FormMeta } from "./state";
 import type { Updater } from "./utils";
@@ -16,7 +16,7 @@ export type ValueChangeData<TFormValues, TKey extends DeepNames<TFormValues>> = 
   value: DeepValue<TFormValues, TKey>;
   oldValue: DeepValue<TFormValues, TKey>;
   cause: ChangeCause;
-  form: FormControl<TFormValues>;
+  form: FormApi<TFormValues>;
 };
 
 export type SetFieldValueOptions = {
@@ -31,6 +31,30 @@ export type ValidateSyncOptions = {
   shouldTouch: boolean;
   shouldDirty: boolean;
 };
+
+type ValueSubscribers<TFormValues> = {
+  [key in DeepNames<TFormValues>]?: (props: ValueChangeData<TFormValues, key>) => void;
+};
+
+interface OnSubmitData<TFormValues> {
+  values: TFormValues;
+  form: FormApi<TFormValues>;
+}
+
+type AllFieldErrors<TFormValues> = Partial<
+  Record<DeepNames<TFormValues>, FieldErrors<DeepNames<TFormValues>>>
+>;
+
+interface OnSubmitFailedData<TFormValues> {
+  errors: AllFieldErrors<TFormValues>;
+  form: FormApi<TFormValues>;
+}
+
+export interface FormApiOptions<TFormValues> extends FormCoreOptions<TFormValues> {
+  valueSubscribers?: ValueSubscribers<TFormValues>;
+  onSubmit?: (data: OnSubmitData<TFormValues>) => void;
+  onSubmitFailed?: (data: OnSubmitFailedData<TFormValues>) => void;
+}
 
 export interface FormApi<TFormValues> {
   values: TFormValues;
@@ -79,6 +103,8 @@ export interface FormApi<TFormValues> {
     field: TField,
     cause: ValidationCause,
   ): Promise<FieldError<TField>[]>;
+
+  isFieldError<TField extends DeepNames<TFormValues>>(name: TField): boolean;
 
   handleSubmit(): void;
 

@@ -5,6 +5,7 @@ import { FormCore } from "./FormCore";
 import { RunningValidatorMap } from "./RunningValidatorMap";
 import type {
   AnyObject,
+  ValueChangeData as ApiValueChangeData,
   DeepNames,
   DeepValue,
   FieldError,
@@ -18,7 +19,6 @@ import type {
   ValidateSyncOptions,
   ValidationCause,
   ValidationResult,
-  ValueChangeData,
 } from "./types";
 import { cache } from "./utils/cache";
 import { clone } from "./utils/clone";
@@ -29,6 +29,13 @@ import { Patcher } from "./utils/Patcher";
 import { parseRawError } from "./utils/parseRawError";
 import { parseWildcardDeepNames } from "./utils/parseWildcardDeepNames";
 import { transformErrors } from "./utils/transformErrors";
+
+type ValueChangeData<TFormValues, TKey extends DeepNames<TFormValues>> = Omit<
+  ApiValueChangeData<TFormValues, TKey>,
+  "form"
+> & {
+  form: FormControl<TFormValues>;
+};
 
 type ValueSubjects<TFormValues, TKey extends DeepNames<TFormValues>> = Map<
   TKey,
@@ -548,7 +555,7 @@ export class FormControl<TFormValues>
   };
 
   /**
-   * TODO public
+   * @public
    */
   isFieldError = <TField extends DeepNames<TFormValues>>(name: TField) => {
     const { errors } = this.getFieldMeta(name);

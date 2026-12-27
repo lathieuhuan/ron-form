@@ -158,7 +158,6 @@ export class FormCore<TFormValues> {
   getFieldMeta = <TName extends DeepNames<TFormValues>>(name: TName): FieldMeta<TFormValues> => {
     const fieldId = this.fieldIdOf(name);
 
-    // TOCHECK when fieldId is null?
     if (fieldId == null) {
       return DEFAULT_META;
     }
@@ -274,7 +273,6 @@ export class FormCore<TFormValues> {
    * this method will short circuit and return `false`.
    * Otherwise, return `true`.
    */
-  // TOCHECK can we use FieldId instead of name?
   updateAndNotifyField = <TName extends DeepNames<TFormValues>>(
     name: TName,
     changes: Partial<FieldState<TFormValues, TName>>,

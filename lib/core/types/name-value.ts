@@ -35,7 +35,7 @@ type AllTupleNames<T> = T extends any ? keyof T & `${number}` : never;
 type TupleAccessor<
   TParent extends AnyDeepNameAndValue,
   TKey extends string,
-> = `${TParent["name"] extends never ? "" : TParent["name"]}[${TKey}]`;
+> = `${TParent["name"] extends never ? "" : TParent["name"]}.${TKey}`;
 
 interface TupleDeepNameAndValue<
   in out TParent extends AnyDeepNameAndValue,

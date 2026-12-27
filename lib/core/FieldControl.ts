@@ -1,11 +1,10 @@
 import type { FormControl } from "./FormControl";
-import type { ChangeCause, DeepNames, DeepValue } from "./types";
+import type { DeepNames, DeepValue } from "./types";
+import type { FieldApi, HandleChangeOptions } from "./types/field-api";
 
-export type HandleChangeOptions = {
-  cause?: ChangeCause;
-};
-
-export class FieldControl<TFormValues, TName extends DeepNames<TFormValues>> {
+export class FieldControl<TFormValues, TName extends DeepNames<TFormValues>>
+  implements FieldApi<TFormValues, TName>
+{
   form: FormControl<TFormValues>;
   name: TName;
 
