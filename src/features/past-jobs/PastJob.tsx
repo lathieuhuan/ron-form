@@ -11,7 +11,11 @@ export function PastJob({ index, onRemove }: { index: number; onRemove: () => vo
     <div className="p-4 rounded-md bg-black/10 grid grid-cols-2 gap-4">
       <Field name={`pastJobs.${index}.companyName`}>
         {renderInputField(({ inputProps }) => (
-          <Input className="w-full" {...inputProps} />
+          <Input
+            className="w-full"
+            data-rf-field={`pastJobs.${index}.companyName`}
+            {...inputProps}
+          />
         ))}
       </Field>
 

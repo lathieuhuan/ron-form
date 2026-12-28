@@ -1,16 +1,14 @@
 import { useMemo, useState } from "react";
-import { ERROR_CAUSES } from "../../../core/constants";
-import type { DebugFieldSnapshot } from "../../../core/types";
-import type { RegisteredFormSnapshot } from "../../types";
-import { CrosshairIcon } from "../components/Icons";
-import { JsonTree } from "../components/JsonTree";
+import { ERROR_CAUSES } from "../../../../core/constants";
+import type { DebugFieldSnapshot } from "../../../../core/types";
+import type { RegisteredFormSnapshot } from "../../../types";
+import { JsonTree } from "../../components/JsonTree";
+import { PickerToggleButton } from "./PickerToggleButton";
 
 export interface StatePanelProps {
   readonly formSnapshot: RegisteredFormSnapshot;
   readonly selectedFieldPath: string | null;
   readonly onSelectField: (path: string) => void;
-  readonly pickerActive: boolean;
-  readonly onTogglePicker: () => void;
   readonly onReset: () => void;
   readonly onSubmit: () => void;
   readonly onValidateField: (path: string) => void;
@@ -28,8 +26,6 @@ export function StatePanel({
   formSnapshot,
   selectedFieldPath,
   onSelectField,
-  pickerActive,
-  onTogglePicker,
   onReset,
   onSubmit,
   onValidateField,
@@ -93,16 +89,7 @@ export function StatePanel({
         </div>
 
         <div className="rfdt-header-group">
-          <button
-            type="button"
-            className={`rfdt-btn rfdt-btn--sm ${pickerActive ? "rfdt-btn--active" : ""}`}
-            onClick={onTogglePicker}
-            aria-pressed={pickerActive}
-            title="Click a form input on the page to inspect its field"
-          >
-            <CrosshairIcon />
-            {pickerActive ? "Picking..." : "Pick Field"}
-          </button>
+          <PickerToggleButton />
           <button type="button" className="rfdt-btn rfdt-btn--sm" onClick={onSubmit}>
             Submit
           </button>

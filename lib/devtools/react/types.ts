@@ -27,13 +27,13 @@ export interface RonFormDevToolsProps {
   /** Multiple forms to register into the DevTools panel */
   readonly forms?: readonly DevToolsFormEntry[];
   /** Existing headless FormDevTools instance to connect to */
-  readonly devtools?: FormDevTools;
+  readonly devTools?: FormDevTools;
   /** Options used when creating an internal FormDevTools instance */
-  readonly devtoolsOptions?: FormDevToolsOptions;
+  readonly devToolsOptions?: FormDevToolsOptions;
   /** Floating toggle button corner (default: "bottom-right") */
   readonly buttonPosition?: DevToolsButtonPosition;
   /** Initial drawer dock position (default: "bottom") */
-  readonly defaultDock?: DevToolsDockPosition;
+  readonly defaultDockPos?: DevToolsDockPosition;
   /** Whether the drawer starts open (default: false) */
   readonly defaultOpen?: boolean;
   /** Initial active tab (default: "state") */

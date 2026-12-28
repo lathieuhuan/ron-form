@@ -3,7 +3,7 @@ import type { FormDiagnosticCode, FormDiagnosticSeverity } from "../../../core/t
 import type { DevToolsEventEntry } from "../../types";
 import { filterDevToolsEvents } from "../../utils";
 import { JsonTree } from "../components/JsonTree";
-import { formatTime } from "../format";
+import { formatTime } from "../utils/format";
 
 export interface DiagnosticsPanelProps {
   readonly events: readonly DevToolsEventEntry[];

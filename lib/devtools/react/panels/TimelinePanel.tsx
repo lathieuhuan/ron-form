@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { FormDevEvent } from "../../../core/types";
 import type { DevToolsEventEntry, FormDevEventCategory } from "../../types";
 import { filterDevToolsEvents, getEventPath } from "../../utils";
-import { formatInlineValue, formatTime } from "../format";
+import { formatInlineValue, formatTime } from "../utils/format";
 
 export interface TimelinePanelProps {
   readonly events: readonly DevToolsEventEntry[];

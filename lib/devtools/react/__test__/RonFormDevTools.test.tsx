@@ -264,7 +264,7 @@ describe("RonFormDevTools", () => {
 
     const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    render(<RonFormDevTools devtools={devtools} defaultOpen />);
+    render(<RonFormDevTools devTools={devtools} defaultOpen />);
 
     // Initially displays Checkout (FormA)
     expect(container.querySelector('[data-rfdt-panel="state"]')?.textContent).toContain(
@@ -303,9 +303,10 @@ describe("RonFormDevTools", () => {
 
     // Toggle Dock & Theme
     click(container.querySelector('button[aria-label="Dock right"]'));
-    expect(container.querySelector('[data-rfdt-drawer="true"]')?.getAttribute("data-dock")).toBe(
-      "right",
-    );
+    expect(
+      container.querySelector('[data-rfdt-drawer="true"]')?.getAttribute("data-dock-pos"),
+    ).toBe("right");
+
     click(findButtonByText("Light") ?? null);
     expect(container.querySelector('[data-rfdt-root="true"]')?.getAttribute("data-theme")).toBe(
       "light",

@@ -1,10 +1,3 @@
-import { useEffect } from "react";
-
-const STYLE_ELEMENT_ATTR = "data-rfdt-styles";
-
-let mountedInstances = 0;
-let injectedStyleElement: HTMLStyleElement | null = null;
-
 export const DEVTOOLS_CSS = `
 .rfdt-root,
 .rfdt-root *,
@@ -21,7 +14,7 @@ export const DEVTOOLS_CSS = `
   --rfdt-border: #334155;
   --rfdt-border-subtle: #1e293b;
   --rfdt-text: #f1f5f9;
-  --rfdt-text-muted: #94a3b8;
+  --rfdt-text-muted: #b3c3d8;
   --rfdt-text-dim: #64748b;
   --rfdt-accent: #38bdf8;
   --rfdt-accent-bg: rgba(56, 189, 248, 0.14);
@@ -222,7 +215,7 @@ export const DEVTOOLS_CSS = `
   top: 0;
   left: 0;
   right: 0;
-  height: 5px;
+  height: 3px;
   cursor: ns-resize;
 }
 
@@ -230,7 +223,7 @@ export const DEVTOOLS_CSS = `
   top: 0;
   left: 0;
   bottom: 0;
-  width: 5px;
+  width: 3px;
   cursor: ew-resize;
 }
 
@@ -927,36 +920,3 @@ export const DEVTOOLS_CSS = `
   font-size: 11px;
 }
 `;
-
-export function useInjectDevToolsStyles(): void {
-  useEffect(() => {
-    if (typeof document === "undefined") {
-      return;
-    }
-
-    mountedInstances++;
-
-    if (!injectedStyleElement) {
-      const existing = document.head.querySelector<HTMLStyleElement>(
-        `style[${STYLE_ELEMENT_ATTR}="true"]`,
-      );
-      if (existing) {
-        injectedStyleElement = existing;
-      } else {
-        const styleEl = document.createElement("style");
-        styleEl.setAttribute(STYLE_ELEMENT_ATTR, "true");
-        styleEl.textContent = DEVTOOLS_CSS;
-        document.head.appendChild(styleEl);
-        injectedStyleElement = styleEl;
-      }
-    }
-
-    return () => {
-      mountedInstances = Math.max(0, mountedInstances - 1);
-      if (mountedInstances === 0 && injectedStyleElement) {
-        injectedStyleElement.remove();
-        injectedStyleElement = null;
-      }
-    };
-  }, []);
-}
