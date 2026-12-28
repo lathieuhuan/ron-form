@@ -1,6 +1,7 @@
 export * from "./adapters";
 export { createFormDevTools } from "./FormDevTools";
 export type {
+  AnyInspectableForm,
   ConsoleLoggerLike,
   ConsoleLoggerOptions,
   DevToolsEventEntry,

@@ -1,6 +1,7 @@
 import { RonFormError } from "../core/RonFormError";
 import type { FieldError, FormDevEvent, Noop } from "../core/types";
 import type {
+  AnyInspectableForm,
   DevToolsEventEntry,
   DevToolsEventFilter,
   DevToolsSnapshot,
@@ -581,6 +582,16 @@ export function createFormDevTools(options: FormDevToolsOptions = {}): FormDevTo
     };
   };
 
+  const _getForm = (formId: string): AnyInspectableForm | undefined => {
+    const record = records.get(formId);
+
+    if (!record) {
+      return undefined;
+    }
+
+    return record.form as unknown as AnyInspectableForm;
+  };
+
   const destroy = (): void => {
     for (const record of Array.from(records.values())) {
       record.unsubscribeDevBus();
@@ -612,6 +623,7 @@ export function createFormDevTools(options: FormDevToolsOptions = {}): FormDevTo
     reset,
     submit,
     validateField,
+    _getForm,
     destroy,
   };
 }

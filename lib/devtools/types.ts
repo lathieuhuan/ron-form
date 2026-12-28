@@ -14,7 +14,16 @@ import type {
 } from "../core/types";
 import type { Subject } from "../core/utils/createSubject";
 
-export type InspectableForm<TFormValues = any> = FormApi<TFormValues> | FormCore<TFormValues>;
+export interface AnyInspectableForm {
+  readonly values: unknown;
+  readonly meta: FormMetaApi;
+  getFieldValue(field: never): unknown;
+  getFieldMeta(field: never): unknown;
+}
+
+export type InspectableForm<TFormValues = never> = [TFormValues] extends [never]
+  ? AnyInspectableForm
+  : FormApi<TFormValues> | FormCore<TFormValues> | AnyInspectableForm;
 
 export type FormDevEventCategory =
   "diagnostic" | "value" | "meta" | "array" | "validation" | "form";
@@ -108,6 +117,8 @@ export interface FormDevTools {
     path: string,
     options?: ValidateFieldActionOptions,
   ): Promise<ValidateFieldActionResult | null>;
+  /** @internal */
+  _getForm(formId: string): AnyInspectableForm | undefined;
   destroy(): void;
 }
 

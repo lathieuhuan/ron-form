@@ -34,6 +34,9 @@ function formatTraceSummary(
       return `${label} form:submit (${event.valid ? "valid" : "invalid"}, #${event.submitCount})`;
     case "form:reset":
       return `${label} form:reset`;
+    default:
+      event satisfies never;
+      throw new Error("Unhandled");
   }
 }
 
