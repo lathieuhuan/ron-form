@@ -1,16 +1,19 @@
-import { DEFAULT_META, ERROR_CAUSES } from "./constants";
+import { DEFAULT_META, ERROR_CAUSES, VALIDATION_CAUSES } from "./constants";
 import { type FieldId, FieldIdentityRegistry } from "./FieldIdentityRegistry";
 import { FormMetaControl } from "./FormMetaControl";
 import { RunningValidatorMap } from "./RunningValidatorMap";
 import type {
   AsyncValidator,
   AsyncValidatorMap,
+  DebugFieldSnapshot,
+  DebugPendingAsyncItem,
   DeepNames,
   DeepValue,
   FieldErrors,
   FieldMeta,
   FieldState,
   FormAsyncValidators,
+  FormDebugSnapshot,
   FormDevEvent,
   FormDiagnostic,
   FormDiagnosticInput,
@@ -20,6 +23,7 @@ import type {
   ValidatorMap,
 } from "./types";
 import { clone } from "./utils/clone";
+import { collectFieldPaths } from "./utils/collectFieldPaths";
 import { createSubject, type Observer, type Subject } from "./utils/createSubject";
 import { get } from "./utils/object";
 import { Patcher } from "./utils/Patcher";
@@ -251,19 +255,35 @@ export class FormCore<TFormValues> {
       }
     }
 
-    for (const cause of <ValidationCause[]>["change", "blur"]) {
-      for (const [fieldKey, timeoutId] of this.timeoutIdMaps[cause]) {
-        if (isRemoved(fieldKey)) {
+    for (const cause of VALIDATION_CAUSES) {
+      const cancelledFieldIds = new Set<FieldId>();
+
+      for (const [fieldId, timeoutId] of this.timeoutIdMaps[cause]) {
+        if (isRemoved(fieldId)) {
           clearTimeout(timeoutId);
-          this.timeoutIdMaps[cause].delete(fieldKey);
+          this.timeoutIdMaps[cause].delete(fieldId);
+          cancelledFieldIds.add(fieldId);
         }
       }
 
-      for (const [fieldKey, abortCtrl] of this.abortCtrlMaps[cause]) {
-        if (isRemoved(fieldKey)) {
+      for (const [fieldId, abortCtrl] of this.abortCtrlMaps[cause]) {
+        if (isRemoved(fieldId)) {
+          if (!abortCtrl.signal.aborted) {
+            cancelledFieldIds.add(fieldId);
+          }
           abortCtrl.abort();
-          this.abortCtrlMaps[cause].delete(fieldKey);
+          this.abortCtrlMaps[cause].delete(fieldId);
         }
+      }
+
+      for (const fieldId of cancelledFieldIds) {
+        this._emitDevEvent(() => ({
+          type: "validation:async:cancelled",
+          path: this.fieldNameFrom(fieldId),
+          fieldId: fieldId,
+          cause,
+          timestamp: Date.now(),
+        }));
       }
     }
 
@@ -322,6 +342,12 @@ export class FormCore<TFormValues> {
     meta = meta === undefined ? currentMeta : meta;
 
     if (!valueChanged && meta === currentMeta) {
+      this._emitDevEvent(() => ({
+        type: "field:notify:skipped",
+        path: name,
+        reason: "unchanged",
+        timestamp: Date.now(),
+      }));
       return false;
     }
 
@@ -343,6 +369,17 @@ export class FormCore<TFormValues> {
         context: {
           path: name,
         },
+      }));
+    }
+
+    if (meta !== currentMeta) {
+      this._emitDevEvent(() => ({
+        type: "field:meta",
+        path: name,
+        fieldId,
+        prevMeta: currentMeta,
+        nextMeta: meta,
+        timestamp: Date.now(),
       }));
     }
 
@@ -377,5 +414,106 @@ export class FormCore<TFormValues> {
       isDirty,
       isValidating,
     });
+  };
+
+  protected _buildDebugSnapshot = (
+    extraPaths?: Iterable<DeepNames<TFormValues>>,
+    getValueSubscriberCount?: (path: DeepNames<TFormValues>) => number,
+  ): FormDebugSnapshot<TFormValues> => {
+    const values = clone(this._values);
+    const defaultValues = clone(this._defaultValues);
+    const formMeta = { ...this.meta.get() };
+
+    const pathSet = new Set<DeepNames<TFormValues>>(collectFieldPaths(this._values));
+
+    for (const fieldId of this.fieldMetaMap.keys()) {
+      const path = this.fieldNameFrom(fieldId);
+
+      if (path != null) {
+        pathSet.add(path);
+      }
+    }
+
+    for (const [path, subject] of this.fieldSubjects.entries()) {
+      if (subject.observers.length > 0) {
+        pathSet.add(path);
+      }
+    }
+
+    if (extraPaths) {
+      for (const path of extraPaths) {
+        pathSet.add(path);
+      }
+    }
+
+    const fields: DebugFieldSnapshot<TFormValues>[] = [];
+
+    for (const path of pathSet) {
+      let fieldId: FieldId | null = null;
+      let meta: FieldMeta<TFormValues> = DEFAULT_META;
+
+      try {
+        fieldId = this.fieldIdOf(path);
+        meta = clone(this.getFieldMeta(path));
+      } catch {
+        fieldId = null;
+      }
+
+      fields.push({
+        path,
+        fieldId,
+        value: get(values, path),
+        meta,
+        fieldSubscriberCount: this.fieldSubjects.get(path)?.observers.length ?? 0,
+        valueSubscriberCount: getValueSubscriberCount?.(path) ?? 0,
+      });
+    }
+
+    const activeValidatorKeys = (record: Record<string, unknown>): string[] =>
+      Object.keys(record).filter((key) => record[key] != null);
+
+    const pendingAsync: DebugPendingAsyncItem[] = [];
+
+    for (const cause of VALIDATION_CAUSES) {
+      for (const fieldId of this.timeoutIdMaps[cause].keys()) {
+        pendingAsync.push({
+          path: this.fieldNameFrom(fieldId),
+          fieldId,
+          cause,
+          status: "debouncing",
+        });
+      }
+    }
+
+    for (const [fieldId, cause] of this.runningValidatorMap.entries()) {
+      pendingAsync.push({
+        path: this.fieldNameFrom(fieldId),
+        fieldId,
+        cause,
+        status: "running",
+      });
+    }
+
+    return {
+      values,
+      defaultValues,
+      formMeta,
+      fields,
+      validators: {
+        sync: {
+          change: activeValidatorKeys(this.validators.change as Record<string, unknown>),
+          blur: activeValidatorKeys(this.validators.blur as Record<string, unknown>),
+        },
+        async: {
+          change: activeValidatorKeys(this.asyncValidators.change as Record<string, unknown>),
+          blur: activeValidatorKeys(this.asyncValidators.blur as Record<string, unknown>),
+        },
+      },
+      pendingAsync,
+    };
+  };
+
+  _getDebugSnapshot = (): FormDebugSnapshot<TFormValues> => {
+    return this._buildDebugSnapshot();
   };
 }

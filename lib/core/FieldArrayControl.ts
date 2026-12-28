@@ -9,6 +9,7 @@ import type {
   DeepNames,
   DeepValue,
   FieldArrayApi,
+  FormFieldArrayEvent,
 } from "./types";
 import { clone } from "./utils/clone";
 import { collectFieldPaths } from "./utils/collectFieldPaths";
@@ -16,8 +17,8 @@ import { get, set } from "./utils/object";
 
 // TOCHECK
 
-type ArrayIdentityMutation =
-  | { type: "insert"; index: number }
+type ArrayIdentityMutation<TItemValue> =
+  | { type: "insert"; index: number; value: TItemValue }
   | { type: "remove"; index: number }
   | { type: "move"; fromIndex: number; toIndex: number }
   | { type: "swap"; indexA: number; indexB: number };
@@ -78,7 +79,7 @@ export class FieldArrayControl<
   update = (
     newValue: TItemValue[],
     oldValue: TItemValue[],
-    mutation: ArrayIdentityMutation,
+    mutation: ArrayIdentityMutation<TItemValue>,
     options: ArrayUpdateOptions,
   ): TItemValue[] | null => {
     const { form } = this;
@@ -107,7 +108,13 @@ export class FieldArrayControl<
       return null;
     }
 
-    this.updateIdentity(arrayId, mutation);
+    const removedItemKey = this.updateIdentity(arrayId, mutation);
+
+    form._emitDevEvent(() => this.createArrayEvent(mutation, oldValue.length, newValue.length));
+
+    if (removedItemKey != null) {
+      form.clearFieldTreeState(removedItemKey);
+    }
 
     const { dontValidate = false, cause = DEFAULT_CHANGE_CAUSE } = options;
     const notifiedNames = this.collectAffectedFields(oldValue, newValue, mutation);
@@ -166,35 +173,88 @@ export class FieldArrayControl<
     return newValue;
   };
 
-  private updateIdentity = (arrayId: FieldId, mutation: ArrayIdentityMutation): void => {
+  private createArrayEvent = (
+    mutation: ArrayIdentityMutation<TItemValue>,
+    lengthBefore: number,
+    lengthAfter: number,
+  ): FormFieldArrayEvent => {
+    const timestamp = Date.now();
+
+    switch (mutation.type) {
+      case "insert":
+        return {
+          type: "field:array",
+          path: this.name,
+          operation: "insert",
+          args: { index: mutation.index, value: mutation.value },
+          lengthBefore,
+          lengthAfter,
+          timestamp,
+        };
+      case "remove":
+        return {
+          type: "field:array",
+          path: this.name,
+          operation: "remove",
+          args: { index: mutation.index },
+          lengthBefore,
+          lengthAfter,
+          timestamp,
+        };
+      case "move":
+        return {
+          type: "field:array",
+          path: this.name,
+          operation: "move",
+          args: { fromIndex: mutation.fromIndex, toIndex: mutation.toIndex },
+          lengthBefore,
+          lengthAfter,
+          timestamp,
+        };
+      case "swap":
+        return {
+          type: "field:array",
+          path: this.name,
+          operation: "swap",
+          args: { indexA: mutation.indexA, indexB: mutation.indexB },
+          lengthBefore,
+          lengthAfter,
+          timestamp,
+        };
+      default:
+        mutation satisfies never;
+        throw new Error("Unexpected array mutation");
+    }
+  };
+
+  private updateIdentity = (
+    arrayId: FieldId,
+    mutation: ArrayIdentityMutation<TItemValue>,
+  ): FieldId | null => {
     const { fieldIdRegistry } = this.form;
 
     switch (mutation.type) {
       case "insert":
         fieldIdRegistry.insert(arrayId, mutation.index);
-        return;
-      case "remove": {
-        const removedItemKey = fieldIdRegistry.remove(arrayId, mutation.index);
-
-        this.form.clearFieldTreeState(removedItemKey);
-        return;
-      }
+        return null;
+      case "remove":
+        return fieldIdRegistry.remove(arrayId, mutation.index);
       case "move":
         fieldIdRegistry.move(arrayId, mutation.fromIndex, mutation.toIndex);
-        return;
+        return null;
       case "swap":
         fieldIdRegistry.swap(arrayId, mutation.indexA, mutation.indexB);
-        return;
+        return null;
       default:
         mutation satisfies never;
-        return;
+        return null;
     }
   };
 
   private collectAffectedFields = (
     oldValue: TItemValue[],
     newValue: TItemValue[],
-    mutation: ArrayIdentityMutation,
+    mutation: ArrayIdentityMutation<TItemValue>,
   ): Set<string> => {
     const indices: number[] = [];
 
@@ -272,7 +332,12 @@ export class FieldArrayControl<
       ...currentValue.slice(insertIndex),
     ];
 
-    return this.update(arrayValue, currentValue, { type: "insert", index: insertIndex }, options);
+    return this.update(
+      arrayValue,
+      currentValue,
+      { type: "insert", index: insertIndex, value },
+      options,
+    );
   };
 
   /**
