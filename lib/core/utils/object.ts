@@ -1,4 +1,4 @@
-import type { AnyObject } from "../types";
+import type { AnyObject, SetValueFailureReason } from "../types";
 
 export function isObject(value: unknown): value is AnyObject {
   return typeof value === "object" && value !== null;
@@ -45,10 +45,21 @@ export function get(obj: unknown, path: string, defaultValue: any = undefined) {
 
 const indexRegex = /^\d+$/;
 
-export function set(obj: Record<string, unknown>, path: string, value: unknown) {
+export type SetResult =
+  | { ok: true }
+  | {
+      ok: false;
+      reason: SetValueFailureReason;
+      segment?: string;
+      cause?: unknown;
+    };
+
+export function set(obj: Record<string, unknown>, path: string, value: unknown): SetResult {
   if (obj == null) {
-    return false;
+    return { ok: false, reason: "NULL_ROOT" };
   }
+
+  let currentSegment: string | undefined;
 
   try {
     const keys = path.split(".");
@@ -60,14 +71,21 @@ export function set(obj: Record<string, unknown>, path: string, value: unknown) 
 
       if (current == null) {
         const prevKey = keys[i - 1];
+        currentSegment = prevKey;
 
         parent[prevKey] = indexRegex.test(key) ? [] : {};
         current = parent[prevKey];
       }
 
       if (!isObject(current)) {
-        return false;
+        return {
+          ok: false,
+          reason: "NON_OBJECT_SEGMENT",
+          segment: i > 0 ? keys[i - 1] : undefined,
+        };
       }
+
+      currentSegment = key;
 
       if (i === keys.length - 1) {
         current[key] = value;
@@ -77,11 +95,14 @@ export function set(obj: Record<string, unknown>, path: string, value: unknown) 
       }
     }
 
-    return true;
+    return { ok: true };
   } catch (e) {
-    console.info("Error occurred while setting value to", path);
-    console.error(e);
-    return false;
+    return {
+      ok: false,
+      reason: "WRITE_ERROR",
+      segment: currentSegment,
+      cause: e,
+    };
   }
 }
 

@@ -3,11 +3,13 @@ import type { FieldId } from "./FieldIdentityRegistry";
 import type { FormControl } from "./FormControl";
 import type {
   AnyObject,
+  ArrayOperation,
   ArrayUpdateOptions,
   DeepItemValue,
   DeepNames,
   DeepValue,
   FieldArrayApi,
+  FormFieldArrayEvent,
 } from "./types";
 import { clone } from "./utils/clone";
 import { collectFieldPaths } from "./utils/collectFieldPaths";
@@ -15,8 +17,8 @@ import { get, set } from "./utils/object";
 
 // TOCHECK
 
-type ArrayIdentityMutation =
-  | { type: "insert"; index: number }
+type ArrayIdentityMutation<TItemValue> =
+  | { type: "insert"; index: number; value: TItemValue }
   | { type: "remove"; index: number }
   | { type: "move"; fromIndex: number; toIndex: number }
   | { type: "swap"; indexA: number; indexB: number };
@@ -43,7 +45,7 @@ export class FieldArrayControl<
     return Array.isArray(value);
   };
 
-  get resolvedValue(): TItemValue[] | null {
+  private resolveArrayValue = (operation: ArrayOperation | "read"): TItemValue[] | null => {
     let value = this.form.getFieldValue(this.name);
 
     if (value == null) {
@@ -51,16 +53,33 @@ export class FieldArrayControl<
     }
 
     if (!this.isArrayValue(value)) {
+      const actualType = typeof value;
+
+      this.form._emitDiagnostic(() => ({
+        code: "ARRAY_TARGET_NOT_ARRAY",
+        severity: "error",
+        message: `Field "${this.name}" is expected to be an array for "${operation}", but got ${actualType}.`,
+        path: this.name,
+        context: {
+          path: this.name,
+          operation,
+          actualType,
+        },
+      }));
       return null;
     }
 
     return value;
+  };
+
+  get resolvedValue(): TItemValue[] | null {
+    return this.resolveArrayValue("read");
   }
 
   update = (
     newValue: TItemValue[],
     oldValue: TItemValue[],
-    mutation: ArrayIdentityMutation,
+    mutation: ArrayIdentityMutation<TItemValue>,
     options: ArrayUpdateOptions,
   ): TItemValue[] | null => {
     const { form } = this;
@@ -71,13 +90,31 @@ export class FieldArrayControl<
       return null;
     }
 
-    const success = set(form._values as AnyObject, this.name, newValue);
+    const setResult = set(form._values as AnyObject, this.name, newValue);
 
-    if (!success) {
+    if (!setResult.ok) {
+      form._emitDiagnostic(() => ({
+        code: "SET_VALUE_FAILED",
+        severity: "error",
+        message: `Failed to set array field "${this.name}" (${setResult.reason}).`,
+        path: this.name,
+        context: {
+          path: this.name,
+          reason: setResult.reason,
+          ...(setResult.segment !== undefined ? { segment: setResult.segment } : {}),
+          ...(setResult.cause !== undefined ? { cause: setResult.cause } : {}),
+        },
+      }));
       return null;
     }
 
-    this.updateIdentity(arrayId, mutation);
+    const removedItemKey = this.updateIdentity(arrayId, mutation);
+
+    form._emitDevEvent(() => this.createArrayEvent(mutation, oldValue.length, newValue.length));
+
+    if (removedItemKey != null) {
+      form.clearFieldTreeState(removedItemKey);
+    }
 
     const { dontValidate = false, cause = DEFAULT_CHANGE_CAUSE } = options;
     const notifiedNames = this.collectAffectedFields(oldValue, newValue, mutation);
@@ -136,37 +173,88 @@ export class FieldArrayControl<
     return newValue;
   };
 
-  private updateIdentity = (arrayId: FieldId, mutation: ArrayIdentityMutation): void => {
+  private createArrayEvent = (
+    mutation: ArrayIdentityMutation<TItemValue>,
+    lengthBefore: number,
+    lengthAfter: number,
+  ): FormFieldArrayEvent => {
+    const timestamp = Date.now();
+
+    switch (mutation.type) {
+      case "insert":
+        return {
+          type: "field:array",
+          path: this.name,
+          operation: "insert",
+          args: { index: mutation.index, value: mutation.value },
+          lengthBefore,
+          lengthAfter,
+          timestamp,
+        };
+      case "remove":
+        return {
+          type: "field:array",
+          path: this.name,
+          operation: "remove",
+          args: { index: mutation.index },
+          lengthBefore,
+          lengthAfter,
+          timestamp,
+        };
+      case "move":
+        return {
+          type: "field:array",
+          path: this.name,
+          operation: "move",
+          args: { fromIndex: mutation.fromIndex, toIndex: mutation.toIndex },
+          lengthBefore,
+          lengthAfter,
+          timestamp,
+        };
+      case "swap":
+        return {
+          type: "field:array",
+          path: this.name,
+          operation: "swap",
+          args: { indexA: mutation.indexA, indexB: mutation.indexB },
+          lengthBefore,
+          lengthAfter,
+          timestamp,
+        };
+      default:
+        mutation satisfies never;
+        throw new Error("Unexpected array mutation");
+    }
+  };
+
+  private updateIdentity = (
+    arrayId: FieldId,
+    mutation: ArrayIdentityMutation<TItemValue>,
+  ): FieldId | null => {
     const { fieldIdRegistry } = this.form;
 
     switch (mutation.type) {
       case "insert":
         fieldIdRegistry.insert(arrayId, mutation.index);
-        return;
-      case "remove": {
-        const removedItemKey = fieldIdRegistry.remove(arrayId, mutation.index);
-
-        if (removedItemKey != null) {
-          this.form.clearFieldTreeState(removedItemKey);
-        }
-        return;
-      }
+        return null;
+      case "remove":
+        return fieldIdRegistry.remove(arrayId, mutation.index);
       case "move":
         fieldIdRegistry.move(arrayId, mutation.fromIndex, mutation.toIndex);
-        return;
+        return null;
       case "swap":
         fieldIdRegistry.swap(arrayId, mutation.indexA, mutation.indexB);
-        return;
+        return null;
       default:
         mutation satisfies never;
-        return;
+        return null;
     }
   };
 
   private collectAffectedFields = (
     oldValue: TItemValue[],
     newValue: TItemValue[],
-    mutation: ArrayIdentityMutation,
+    mutation: ArrayIdentityMutation<TItemValue>,
   ): Set<string> => {
     const indices: number[] = [];
 
@@ -214,7 +302,7 @@ export class FieldArrayControl<
     index?: number,
     options: ArrayUpdateOptions = {},
   ): TItemValue[] | null => {
-    const currentValue = this.resolvedValue;
+    const currentValue = this.resolveArrayValue("insert");
 
     if (currentValue == null) {
       return null;
@@ -222,7 +310,19 @@ export class FieldArrayControl<
 
     const insertIndex = index ?? currentValue.length;
 
-    if (insertIndex < 0 || insertIndex > currentValue.length) {
+    if (!Number.isInteger(insertIndex) || insertIndex < 0 || insertIndex > currentValue.length) {
+      this.form._emitDiagnostic(() => ({
+        code: "ARRAY_INDEX_OUT_OF_BOUNDS",
+        severity: "warn",
+        message: `Array index ${insertIndex} is out of bounds for "insert" on "${this.name}" (length ${currentValue.length}).`,
+        path: this.name,
+        context: {
+          path: this.name,
+          operation: "insert",
+          index: insertIndex,
+          length: currentValue.length,
+        },
+      }));
       return null;
     }
 
@@ -232,20 +332,37 @@ export class FieldArrayControl<
       ...currentValue.slice(insertIndex),
     ];
 
-    return this.update(arrayValue, currentValue, { type: "insert", index: insertIndex }, options);
+    return this.update(
+      arrayValue,
+      currentValue,
+      { type: "insert", index: insertIndex, value },
+      options,
+    );
   };
 
   /**
    * @public
    */
   remove = (index: number, options: ArrayUpdateOptions = {}): TItemValue[] | null => {
-    const currentValue = this.resolvedValue;
+    const currentValue = this.resolveArrayValue("remove");
 
     if (currentValue == null) {
       return null;
     }
 
-    if (index < 0 || index >= currentValue.length) {
+    if (!Number.isInteger(index) || index < 0 || index >= currentValue.length) {
+      this.form._emitDiagnostic(() => ({
+        code: "ARRAY_INDEX_OUT_OF_BOUNDS",
+        severity: "warn",
+        message: `Array index ${index} is out of bounds for "remove" on "${this.name}" (length ${currentValue.length}).`,
+        path: this.name,
+        context: {
+          path: this.name,
+          operation: "remove",
+          index,
+          length: currentValue.length,
+        },
+      }));
       return null;
     }
 
@@ -262,18 +379,33 @@ export class FieldArrayControl<
     toIndex: number,
     options: ArrayUpdateOptions = {},
   ): TItemValue[] | null => {
-    const currentValue = this.resolvedValue;
+    const currentValue = this.resolveArrayValue("move");
 
     if (currentValue == null) {
       return null;
     }
 
     if (
+      !Number.isInteger(fromIndex) ||
       fromIndex < 0 ||
       fromIndex >= currentValue.length ||
+      !Number.isInteger(toIndex) ||
       toIndex < 0 ||
       toIndex >= currentValue.length
     ) {
+      this.form._emitDiagnostic(() => ({
+        code: "ARRAY_INDEX_OUT_OF_BOUNDS",
+        severity: "warn",
+        message: `Array indices (${fromIndex}, ${toIndex}) are out of bounds for "move" on "${this.name}" (length ${currentValue.length}).`,
+        path: this.name,
+        context: {
+          path: this.name,
+          operation: "move",
+          index: fromIndex,
+          secondIndex: toIndex,
+          length: currentValue.length,
+        },
+      }));
       return null;
     }
 
@@ -296,18 +428,33 @@ export class FieldArrayControl<
     indexB: number,
     options: ArrayUpdateOptions = {},
   ): TItemValue[] | null => {
-    const currentValue = this.resolvedValue;
+    const currentValue = this.resolveArrayValue("swap");
 
     if (currentValue == null) {
       return null;
     }
 
     if (
+      !Number.isInteger(indexA) ||
       indexA < 0 ||
       indexA >= currentValue.length ||
+      !Number.isInteger(indexB) ||
       indexB < 0 ||
       indexB >= currentValue.length
     ) {
+      this.form._emitDiagnostic(() => ({
+        code: "ARRAY_INDEX_OUT_OF_BOUNDS",
+        severity: "warn",
+        message: `Array indices (${indexA}, ${indexB}) are out of bounds for "swap" on "${this.name}" (length ${currentValue.length}).`,
+        path: this.name,
+        context: {
+          path: this.name,
+          operation: "swap",
+          index: indexA,
+          secondIndex: indexB,
+          length: currentValue.length,
+        },
+      }));
       return null;
     }
 

@@ -32,14 +32,34 @@ describe("FormControl setFieldValue", () => {
     expect(form.getFieldValue("profile")).not.toBe(newProfile);
   });
 
-  it("returns false and logs an error when the field path cannot be set", () => {
+  it("returns false and emits SET_VALUE_FAILED without logging when the field path cannot be set", () => {
     const form = new FormControl({ defaultValues });
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const events: unknown[] = [];
+
+    form._devBus.subscribe((event) => events.push(event));
 
     const result = form.setFieldValue("profile.age.name" as "name", "invalid" as never);
 
     expect(result).toBe(false);
-    expect(consoleError).toHaveBeenCalled();
+    expect(consoleError).not.toHaveBeenCalled();
+    expect(events).toEqual([
+      expect.objectContaining({
+        type: "diagnostic",
+        diagnostic: expect.objectContaining({
+          code: "SET_VALUE_FAILED",
+          severity: "error",
+          path: "profile.age.name",
+          context: {
+            path: "profile.age.name",
+            reason: "NON_OBJECT_SEGMENT",
+            segment: "age",
+          },
+        }),
+      }),
+    ]);
+
+    consoleError.mockRestore();
   });
 
   describe("update meta of related fields", () => {

@@ -61,4 +61,16 @@ export class RunningValidatorMap {
 
     return causeSet.size > 0;
   }
+
+  entries(): Array<[string, ValidationCause]> {
+    const result: Array<[string, ValidationCause]> = [];
+
+    for (const [name, causeSet] of this.map.entries()) {
+      for (const cause of causeSet) {
+        result.push([name, cause]);
+      }
+    }
+
+    return result;
+  }
 }

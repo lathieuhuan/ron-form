@@ -1,4 +1,10 @@
-import { DEFAULT_CHANGE_CAUSE, DEFAULT_FORM_META, DEFAULT_META, ERROR_CAUSES } from "./constants";
+import {
+  DEFAULT_CHANGE_CAUSE,
+  DEFAULT_FORM_META,
+  DEFAULT_META,
+  ERROR_CAUSES,
+  VALIDATION_CAUSES,
+} from "./constants";
 import type { FieldId } from "./FieldIdentityRegistry";
 import type { AsyncValidationSpec, FormCoreOptions, ValidationSpec } from "./FormCore";
 import { FormCore } from "./FormCore";
@@ -13,6 +19,7 @@ import type {
   FieldMeta,
   FieldState,
   FormApi,
+  FormDebugSnapshot,
   Noop,
   SetFieldValueOptions,
   Updater,
@@ -114,7 +121,19 @@ export class FormControl<TFormValues>
   ): FieldError<TField>[] => {
     if (spec.validator == null) return [];
 
-    return transformErrors(spec.name, spec.cause, spec.validator(spec.value, this));
+    const startTime = this._hasDevObservers() ? performance.now() : null;
+    const errors = transformErrors(spec.name, spec.cause, spec.validator(spec.value, this));
+
+    this._emitDevEvent(() => ({
+      type: "validation:sync",
+      path: spec.name,
+      cause: spec.cause,
+      durationMs: startTime !== null ? Math.max(0, performance.now() - startTime) : 0,
+      errorCount: errors.length,
+      timestamp: Date.now(),
+    }));
+
+    return errors;
   };
 
   _validateSync = <TField extends DeepNames<TFormValues>>(
@@ -186,6 +205,17 @@ export class FormControl<TFormValues>
       result = await spec.validator(spec.value, this);
     } catch (e) {
       result = parseRawError(e);
+      this._emitDiagnostic(() => ({
+        code: "ASYNC_VALIDATOR_THREW",
+        severity: "warn",
+        message: `Async "${spec.cause}" validator for field "${spec.name}" threw an error.`,
+        path: spec.name,
+        context: {
+          path: spec.name,
+          cause: spec.cause,
+          error: e,
+        },
+      }));
     }
 
     return result;
@@ -202,8 +232,17 @@ export class FormControl<TFormValues>
     }
 
     const { cause } = spec;
+    const startTime = this._hasDevObservers() ? performance.now() : null;
 
     this.runningValidatorMap.add(fieldId, cause);
+
+    this._emitDevEvent(() => ({
+      type: "validation:async:start",
+      path: spec.name,
+      fieldId,
+      cause,
+      timestamp: Date.now(),
+    }));
 
     const handleAbort = () => {
       this.runningValidatorMap.remove(fieldId, cause);
@@ -246,12 +285,32 @@ export class FormControl<TFormValues>
     const currentField = this.fieldNameFrom(fieldId);
 
     if (abortCtrl.signal.aborted) {
+      this._emitDevEvent(() => ({
+        type: "validation:async:end",
+        path: currentField ?? spec.name,
+        fieldId,
+        cause,
+        durationMs: startTime !== null ? Math.max(0, performance.now() - startTime) : 0,
+        errorCount: 0,
+        discardedReason: "aborted",
+        timestamp: Date.now(),
+      }));
       return [];
     }
 
     if (currentField == null) {
       // Field is removed
       this.runningValidatorMap.remove(fieldId, cause);
+      this._emitDevEvent(() => ({
+        type: "validation:async:end",
+        path: spec.name,
+        fieldId,
+        cause,
+        durationMs: startTime !== null ? Math.max(0, performance.now() - startTime) : 0,
+        errorCount: 0,
+        discardedReason: "field-removed",
+        timestamp: Date.now(),
+      }));
       return [];
     }
 
@@ -278,6 +337,16 @@ export class FormControl<TFormValues>
       },
     });
 
+    this._emitDevEvent(() => ({
+      type: "validation:async:end",
+      path: currentField,
+      fieldId,
+      cause,
+      durationMs: startTime !== null ? Math.max(0, performance.now() - startTime) : 0,
+      errorCount: errors.length,
+      timestamp: Date.now(),
+    }));
+
     return errors;
   };
 
@@ -285,11 +354,30 @@ export class FormControl<TFormValues>
     const timeoutIds = this.timeoutIdMaps[cause];
     const abortCtrls = this.abortCtrlMaps[cause];
 
-    clearTimeout(timeoutIds.get(fieldId));
-    timeoutIds.delete(fieldId);
+    const timeoutId = timeoutIds.get(fieldId);
+    const abortCtrl = abortCtrls.get(fieldId);
+    const hadPending =
+      timeoutId !== undefined || (abortCtrl !== undefined && !abortCtrl.signal.aborted);
 
-    abortCtrls.get(fieldId)?.abort();
-    abortCtrls.delete(fieldId);
+    if (timeoutId !== undefined) {
+      clearTimeout(timeoutId);
+      timeoutIds.delete(fieldId);
+    }
+
+    if (abortCtrl !== undefined) {
+      abortCtrl.abort();
+      abortCtrls.delete(fieldId);
+    }
+
+    if (hadPending) {
+      this._emitDevEvent(() => ({
+        type: "validation:async:cancelled",
+        path: this.fieldNameFrom(fieldId),
+        fieldId,
+        cause,
+        timestamp: Date.now(),
+      }));
+    }
   };
 
   /**
@@ -369,6 +457,15 @@ export class FormControl<TFormValues>
 
     timeoutIds.set(fieldId, timeoutId);
 
+    this._emitDevEvent(() => ({
+      type: "validation:async:scheduled",
+      path: spec.name,
+      fieldId,
+      cause,
+      debounceMs: this.asyncDebounceMs,
+      timestamp: Date.now(),
+    }));
+
     return {
       timeoutId,
       abortCtrl,
@@ -386,12 +483,30 @@ export class FormControl<TFormValues>
     const clonedValue = isPlainObject(value) ? clone(value) : value;
     const oldValues = clone(this._values);
 
-    const success = set(this._values as AnyObject, name, clonedValue);
+    const setResult = set(this._values as AnyObject, name, clonedValue);
 
-    if (!success) {
-      console.error(`Field ${name} not found in form values`);
+    if (!setResult.ok) {
+      this._emitDiagnostic(() => ({
+        code: "SET_VALUE_FAILED",
+        severity: "error",
+        message: `Failed to set field "${name}" (${setResult.reason}).`,
+        path: name,
+        context: {
+          path: name,
+          reason: setResult.reason,
+          ...(setResult.segment !== undefined ? { segment: setResult.segment } : {}),
+          ...(setResult.cause !== undefined ? { cause: setResult.cause } : {}),
+        },
+      }));
       return false;
     }
+
+    const {
+      dontTouch = false,
+      dontDirty = false,
+      dontValidate = false,
+      cause = DEFAULT_CHANGE_CAUSE,
+    } = options;
 
     const oldFieldValue = get(oldValues, name);
     const replacesArray = Array.isArray(oldFieldValue) || Array.isArray(value);
@@ -403,24 +518,25 @@ export class FormControl<TFormValues>
         )
       : null;
 
+    const removedItemIds =
+      arrayId != null
+        ? this.fieldIdRegistry.replace(arrayId, Array.isArray(value) ? value.length : 0)
+        : [];
+
+    this._emitDevEvent(() => ({
+      type: "field:value",
+      path: name,
+      oldValue: oldFieldValue,
+      value: this.getFieldValue(name),
+      cause,
+      replacedArray: replacesArray,
+      timestamp: Date.now(),
+    }));
+
     // Remove old array items
-    if (arrayId != null) {
-      const removedItemIds = this.fieldIdRegistry.replace(
-        arrayId,
-        Array.isArray(value) ? value.length : 0,
-      );
-
-      for (const removedItemId of removedItemIds) {
-        this.clearFieldTreeState(removedItemId);
-      }
+    for (const removedItemId of removedItemIds) {
+      this.clearFieldTreeState(removedItemId);
     }
-
-    const {
-      dontTouch = false,
-      dontDirty = false,
-      dontValidate = false,
-      cause = DEFAULT_CHANGE_CAUSE,
-    } = options;
 
     // TOCHECK
     const presentFields = new Set(collectFieldPaths(value, name, [name]));
@@ -442,21 +558,27 @@ export class FormControl<TFormValues>
       for (const subField of notifiedFields) {
         const subFieldValue = this.getFieldValue(subField);
         const isPresent = presentFields.has(subField);
-        const meta = this.getFieldMeta(subField);
-        const newMeta: FieldMeta<TFormValues> = isPresent
-          ? {
-              ...meta,
-              isTouched: dontTouch ? meta.isTouched : true,
-              isDirty: dontDirty ? meta.isDirty : true,
-              isValidating: false,
-            }
-          : DEFAULT_META;
-        // TOCHECK
 
-        this.updateAndNotifyField(subField, {
-          value: subFieldValue,
-          meta: newMeta,
-        });
+        if (isPresent) {
+          const meta = this.getFieldMeta(subField);
+          const newMeta: FieldMeta<TFormValues> = {
+            ...meta,
+            isTouched: dontTouch ? meta.isTouched : true,
+            isDirty: dontDirty ? meta.isDirty : true,
+            isValidating: false,
+          };
+
+          this.updateAndNotifyField(subField, {
+            value: subFieldValue,
+            meta: newMeta,
+          });
+        } else {
+          this.fieldSubjects.get(subField)?.next({
+            value: subFieldValue,
+            meta: DEFAULT_META,
+          });
+        }
+
         this.valueSubjects.get(subField)?.next({
           value: subFieldValue,
           oldValue: get(oldValues, subField),
@@ -514,7 +636,7 @@ export class FormControl<TFormValues>
 
       const subFieldValue = this.getFieldValue(notifiedField);
 
-      this.updateAndNotifyField(notifiedField, {
+      this.fieldSubjects.get(notifiedField)?.next({
         value: subFieldValue,
         meta: DEFAULT_META,
       });
@@ -628,12 +750,7 @@ export class FormControl<TFormValues>
 
     this.syncMeta();
 
-    if (isValid) {
-      this.onSubmit?.({
-        values: clone(this._values),
-        form: this,
-      });
-    } else if (this.onSubmitFailed) {
+    const collectErrorMap = (): AllFieldErrors<TFormValues> => {
       const errors: AllFieldErrors<TFormValues> = {};
 
       for (const fieldId of this.fieldMetaMap.keys()) {
@@ -649,8 +766,28 @@ export class FormControl<TFormValues>
         }
       }
 
-      this.onSubmitFailed({
-        errors,
+      return errors;
+    };
+
+    const submitErrors =
+      !isValid && (this.onSubmitFailed || this._hasDevObservers()) ? collectErrorMap() : null;
+
+    this._emitDevEvent(() => ({
+      type: "form:submit",
+      valid: isValid,
+      submitCount: this.meta.get().submitCount,
+      errorFields: submitErrors ? Object.keys(submitErrors) : [],
+      timestamp: Date.now(),
+    }));
+
+    if (isValid) {
+      this.onSubmit?.({
+        values: clone(this._values),
+        form: this,
+      });
+    } else if (submitErrors) {
+      this.onSubmitFailed?.({
+        errors: submitErrors,
         form: this,
       });
     }
@@ -661,10 +798,39 @@ export class FormControl<TFormValues>
    */
   reset = () => {
     const oldValues = clone(this._values);
+    const cancelledEvents: Array<{
+      cause: ValidationCause;
+      fieldId: FieldId;
+      path: string | null;
+    }> = [];
+
+    if (this._hasDevObservers()) {
+      for (const cause of VALIDATION_CAUSES) {
+        const cancelledFieldIds = new Set<FieldId>();
+
+        for (const fieldId of this.timeoutIdMaps[cause].keys()) {
+          cancelledFieldIds.add(fieldId);
+        }
+
+        for (const [fieldId, abortCtrl] of this.abortCtrlMaps[cause]) {
+          if (!abortCtrl.signal.aborted) {
+            cancelledFieldIds.add(fieldId);
+          }
+        }
+
+        for (const fieldId of cancelledFieldIds) {
+          cancelledEvents.push({
+            cause,
+            fieldId,
+            path: this.fieldNameFrom(fieldId),
+          });
+        }
+      }
+    }
 
     this._values = clone(this._defaultValues);
 
-    for (const cause of <ValidationCause[]>["change", "blur"]) {
+    for (const cause of VALIDATION_CAUSES) {
       const timeoutIds = this.timeoutIdMaps[cause];
       const abortCtrls = this.abortCtrlMaps[cause];
 
@@ -678,6 +844,16 @@ export class FormControl<TFormValues>
 
       timeoutIds.clear();
       abortCtrls.clear();
+    }
+
+    for (const cancelled of cancelledEvents) {
+      this._emitDevEvent(() => ({
+        type: "validation:async:cancelled",
+        path: cancelled.path,
+        fieldId: cancelled.fieldId,
+        cause: cancelled.cause,
+        timestamp: Date.now(),
+      }));
     }
 
     this.runningValidatorMap = new RunningValidatorMap();
@@ -704,5 +880,25 @@ export class FormControl<TFormValues>
     }
 
     this.meta.set(DEFAULT_FORM_META);
+
+    this._emitDevEvent(() => ({
+      type: "form:reset",
+      timestamp: Date.now(),
+    }));
+  };
+
+  override _getDebugSnapshot = (): FormDebugSnapshot<TFormValues> => {
+    const subscribedValuePaths: DeepNames<TFormValues>[] = [];
+
+    for (const [path, subject] of this.valueSubjects.entries()) {
+      if (subject.observers.length > 0) {
+        subscribedValuePaths.push(path);
+      }
+    }
+
+    return this._buildDebugSnapshot(
+      subscribedValuePaths,
+      (path) => this.valueSubjects.get(path)?.observers.length ?? 0,
+    );
   };
 }

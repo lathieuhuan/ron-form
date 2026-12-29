@@ -8,6 +8,7 @@
 [✓] Sync & async field validation for different causes (change, blur)
 [✓] Submit & reset
 [✓] Field value subscriptions
+[✓] Typed error & diagnostic system (`RonFormError`, `FormDiagnostic`, lazy `_devBus` observability & `_getDebugSnapshot`)
 [ ] `reset(values?)` — optionally reset to new default values
 [ ] `resetField(field, options?)` — reset a single field's value, meta, and errors.
 [ ] `isValid` form meta aggregating all field errors
@@ -32,6 +33,12 @@
 [ ] hook `useFieldValues` — subscription for multiple field values
 [ ] Focus & scroll to first invalid field
 
+## DevTools
+
+[✓] Headless `FormDevTools` controller (`ron-form/devtools`) — multi-form registry, ring buffer, filters, stack capture, snapshots, form actions
+[✓] Standalone adapters — `attachConsoleLogger` & `attachStrictMode`
+[✓] React `<RonFormDevTools />` panel (`ron-form/devtools/react`) — State & Fields, Diagnostics, Timeline, Validators & Subs
+
 ## Under-consideration Features
 
 - `submitValidators`
@@ -41,8 +48,6 @@
 - `useFormState` — subscribe to selected slices of form meta (e.g. `isDirty`, `isValid`, `submitCount`) without re-rendering the whole form.
 - `<form onSubmit>` helper — wire `preventDefault`, `handleSubmit`, and Enter-key submission correctly.
 - Hidden native inputs — optional bridge for non-JS fallback or browser autofill hints.
-- DevTools panel — inspect values, meta, errors, and validator timing (extend demo `form-supervisor` into an optional dev package).
-- Debug logging — opt-in trace of validation runs, cancellations, and notification short-circuits.
 - Draft autosave — subscribe to value changes and persist to `localStorage` / session storage with restore on mount.
 - Selector-based subscriptions — subscribe to a derived slice of field state (e.g. only `meta.isValidating`) to reduce re-renders.
 

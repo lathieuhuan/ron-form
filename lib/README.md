@@ -6,20 +6,36 @@ A TypeScript-first form state library with a framework-agnostic core and framewo
 
 ```
 lib/
-├── core/                      # Framework-agnostic form engine (TypeScript only)
-│   ├── FormCore               — values, field state, subscriptions
-│   ├── FormControl            — validation, submit, reset, value change subscriptions; extends FormCore
+├── core/                      # Framework-agnostic form engine (TypeScript only, zero dependencies)
+│   ├── FormCore               — values, field state, subscriptions, lazy _devBus channel
+│   ├── FormControl            — validation, submit, reset, value subscriptions, _getDebugSnapshot; extends FormCore
 │   ├── FieldControl           — per-field APIs (change/blur handlers...)
 │   ├── FieldArrayControl      — per-field APIs for array fields (insert, remove, move, swap)
 │   ├── FieldIdentityRegistry  — tracks stable array item identities for metadata & async validation
 │   ├── FormMetaControl        — form-level meta with subscriptions; acts as a support for FormCore
 │   ├── RunningValidatorMap    — tracks running async validation; acts as a support for FormCore
-│   └── types/                 — interfaces for APIs, states, deep/wildcard names, validation...
-└── react/                     # React bindings
-    ├── createContexts()       — typed Form, Field, FormMeta, hooks
-    ├── fieldArray()           — creates a FieldArrayControl adapter for an array field
-    └── hooks/                 — useForm, useField, useFieldValue, useFieldArrayValue
+│   ├── RonFormError           — typed library exception with code, context, and cause
+│   └── types/                 — interfaces for APIs, states, deep/wildcard names, validation, errors, dev events
+├── react/                     # React bindings
+│   ├── createContexts()       — typed Form, Field, FormMeta, hooks
+│   ├── fieldArray()           — creates a FieldArrayControl adapter for an array field
+│   └── hooks/                 — useForm, useField, useFieldValue, useFieldArrayValue
+└── devtools/                  # Optional DevTools (separate entrypoints, tree-shaken from prod)
+    ├── FormDevTools           — createFormDevTools() multi-form registry, ring buffer, filters, snapshots, actions
+    ├── adapters/              — attachConsoleLogger(), attachStrictMode()
+    └── react/                 — <RonFormDevTools /> dockable inspector UI (State, Diagnostics, Timeline, Validators)
 ```
+
+## Package Entrypoints
+
+The library ships with `"sideEffects": false` and separate entrypoints so DevTools can be excluded completely from production bundles:
+
+| Entrypoint                | Target                         | Dependencies      |
+| ------------------------- | ------------------------------ | ----------------- |
+| `ron-form/core`           | `dist/core/index.js`           | None              |
+| `ron-form/react`          | `dist/react/index.js`          | `react`           |
+| `ron-form/devtools`       | `dist/devtools/index.js`       | `ron-form/core`   |
+| `ron-form/devtools/react` | `dist/devtools/react/index.js` | `react`, devtools |
 
 ## Validation
 
@@ -61,6 +77,45 @@ interface FieldError<TKey> {
 
 - `validateSync(field, cause, options?)` — options: `shouldBlur`, `shouldTouch`, `shouldDirty`.
 - `validateAsync(field, cause)` — immediate async run (cancels pending debounce).
+
+## Error & Diagnostic System
+
+Core runtime issues are split into three tiers:
+
+| Category                                  | Mechanism                                                                          | Codes / Examples                                                                                                                         |
+| ----------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Hard invariant / unsupported contract** | Throws `RonFormError` immediately                                                  | `INTERNAL_INVARIANT` (identity registry desync / malformed `FieldId`), `UNSUPPORTED_FIELD_KEY` (`:`-prefixed field segment)              |
+| **Recoverable usage / runtime error**     | Emits `FormDiagnostic` (`"error" \| "warn"`) on `_devBus` and safely early-returns | `SET_VALUE_FAILED`, `ARRAY_TARGET_NOT_ARRAY`, `ARRAY_INDEX_OUT_OF_BOUNDS`, `META_FIELD_UNRESOLVABLE`, `ASYNC_VALIDATOR_THREW`            |
+| **Lifecycle / concurrency trace**         | Emits `FormDevEvent` lazily on `_devBus`                                           | `field:value`, `field:meta`, `field:array`, `validation:sync`, `validation:async:*`, `form:submit`, `form:reset`, `field:notify:skipped` |
+
+Dev events use lazy factories (`_devBus.next(() => ...)`) and guard timing calls behind `_hasDevObservers()`, incurring zero allocations when no DevTools or adapters are attached.
+
+## DevTools
+
+**React Inspector Panel (`ron-form/devtools/react`):**
+
+`<RonFormDevTools />` is self-contained (prefixed `.rfdt-*` injected styles, dark/light themes, dockable bottom/right drawer) and leaves production gating to consumers so bundlers tree-shake it cleanly:
+
+```tsx
+import { RonFormDevTools } from "ron-form/devtools/react";
+
+export function App() {
+  return (
+    <>
+      <ProfileForm form={form} />
+      {import.meta.env.DEV && <RonFormDevTools form={form} formName="Profile Form" />}
+    </>
+  );
+}
+```
+
+For multi-form apps, create a shared controller with `createFormDevTools()` from `ron-form/devtools`, register forms via `devtools.register(form, { id, name })`, and pass `<RonFormDevTools devtools={devtools} />`. Add `data-rf-field={fieldName}` (or native `name`) on field containers/inputs to enable the click-to-select field picker.
+
+**Headless Engine & Adapters (`ron-form/devtools`):**
+
+- `createFormDevTools(options?)` — multi-form registry, bounded ring buffer (`maxEvents`, default `500`), diagnostic stack capture (`captureStack`, default `true`), `useSyncExternalStore`-compatible store, event filters, JSON snapshot export, and form actions (`reset`, `submit`, `validateField`).
+- `attachConsoleLogger(form, options?)` — formatted console output for diagnostics and optional lifecycle traces.
+- `attachStrictMode(form, options?)` — throws `RonFormError` on `error`-severity diagnostics (configurable to also throw on `"warn"` or ignore specific codes).
 
 ## API Visibility Conventions
 

@@ -12,6 +12,8 @@ export default defineConfig({
       entry: {
         "core/index": path.resolve(__dirname, "lib/core/index.ts"),
         "react/index": path.resolve(__dirname, "lib/react/index.ts"),
+        "devtools/index": path.resolve(__dirname, "lib/devtools/index.ts"),
+        "devtools/react/index": path.resolve(__dirname, "lib/devtools/react/index.ts"),
       },
       formats: ["es"],
     },

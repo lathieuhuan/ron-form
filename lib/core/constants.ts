@@ -1,15 +1,23 @@
-import type { ChangeCause, ErrorCauseType, FieldErrors, FieldMeta, FormMeta } from "./types";
+import type {
+  ChangeCause,
+  ErrorCauseType,
+  FieldErrors,
+  FieldMeta,
+  FormMeta,
+  ValidationCause,
+} from "./types";
+import { exhaustiveArray } from "./utils/exhaustiveArray";
 
 export const DEFAULT_CHANGE_CAUSE = "programmatic" as const satisfies ChangeCause;
 
-const ERROR_CAUSE_MAP: Record<ErrorCauseType, true> = {
-  change: true,
-  blur: true,
-  changeAsync: true,
-  blurAsync: true,
-};
+export const VALIDATION_CAUSES = exhaustiveArray<ValidationCause>()(["change", "blur"]);
 
-export const ERROR_CAUSES = Object.keys(ERROR_CAUSE_MAP) as ErrorCauseType[];
+export const ERROR_CAUSES = exhaustiveArray<ErrorCauseType>()([
+  "change",
+  "blur",
+  "changeAsync",
+  "blurAsync",
+]);
 
 export const DEFAULT_ERRORS: FieldErrors<any> = {
   change: [],

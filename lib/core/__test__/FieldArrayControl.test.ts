@@ -112,7 +112,11 @@ describe("FieldArrayControl", () => {
     it("returns null when the field path cannot be set", () => {
       const form = new FormControl({ defaultValues });
       const fieldArray = new FieldArrayControl("tags", form);
-      const setSpy = vi.spyOn(objectUtils, "set").mockReturnValue(false);
+      const setSpy = vi.spyOn(objectUtils, "set").mockReturnValue({
+        ok: false,
+        reason: "WRITE_ERROR",
+        segment: "tags",
+      });
 
       const result = fieldArray.insert("a", undefined, { dontValidate: true });
 
@@ -351,9 +355,14 @@ describe("FieldArrayControl", () => {
     it("returns null when the field path cannot be set", () => {
       const form = new FormControl({ defaultValues });
       const fieldArray = new FieldArrayControl("tags", form);
-      const setSpy = vi.spyOn(objectUtils, "set").mockReturnValue(false);
 
       form.setFieldValue("tags", ["a"], { dontValidate: true });
+
+      const setSpy = vi.spyOn(objectUtils, "set").mockReturnValue({
+        ok: false,
+        reason: "WRITE_ERROR",
+        segment: "tags",
+      });
 
       const result = fieldArray.remove(0, { dontValidate: true });
 
@@ -601,9 +610,14 @@ describe("FieldArrayControl", () => {
     it("returns null when the field path cannot be set", () => {
       const form = new FormControl({ defaultValues });
       const fieldArray = new FieldArrayControl("tags", form);
-      const setSpy = vi.spyOn(objectUtils, "set").mockReturnValue(false);
 
       form.setFieldValue("tags", ["a", "b"], { dontValidate: true });
+
+      const setSpy = vi.spyOn(objectUtils, "set").mockReturnValue({
+        ok: false,
+        reason: "WRITE_ERROR",
+        segment: "tags",
+      });
 
       const result = fieldArray.swap(0, 1, { dontValidate: true });
 
@@ -868,9 +882,14 @@ describe("FieldArrayControl", () => {
     it("returns null when the field path cannot be set", () => {
       const form = new FormControl({ defaultValues });
       const fieldArray = new FieldArrayControl("tags", form);
-      const setSpy = vi.spyOn(objectUtils, "set").mockReturnValue(false);
 
       form.setFieldValue("tags", ["a", "b", "c"], { dontValidate: true });
+
+      const setSpy = vi.spyOn(objectUtils, "set").mockReturnValue({
+        ok: false,
+        reason: "WRITE_ERROR",
+        segment: "tags",
+      });
 
       const result = fieldArray.move(0, 2, { dontValidate: true });
 

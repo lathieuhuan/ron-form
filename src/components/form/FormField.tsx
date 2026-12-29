@@ -1,5 +1,3 @@
-import { FieldSelector } from "@src/lib/form-supervisor";
-
 function Spinner() {
   return (
     <svg
@@ -28,7 +26,7 @@ export interface FormFieldProps {
 
 export function FormField({ id, label, name, isValidating, error, children }: FormFieldProps) {
   return (
-    <FieldSelector name={name}>
+    <div data-rf-field={name}>
       <div className="mb-1.5 flex items-center gap-2">
         <label className="text-sm" htmlFor={id}>
           {label}
@@ -39,6 +37,6 @@ export function FormField({ id, label, name, isValidating, error, children }: Fo
       {children}
 
       {error && <div className="mt-1 text-sm text-destructive">{error}</div>}
-    </FieldSelector>
+    </div>
   );
 }

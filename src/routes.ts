@@ -1,3 +1,4 @@
+import DevToolsPlayground from "./features/devtools-playground";
 import PastJobs from "./features/past-jobs";
 import PersonalInfo from "./features/personal-info";
 import Register from "./features/register";
@@ -18,5 +19,10 @@ export const routes: Route[] = [
     label: "Past Jobs Form",
     path: "/past-jobs",
     Component: PastJobs,
+  },
+  {
+    label: "DevTools Playground",
+    path: "/devtools-playground",
+    Component: DevToolsPlayground,
   },
 ];
