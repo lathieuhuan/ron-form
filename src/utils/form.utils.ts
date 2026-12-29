@@ -1,4 +1,4 @@
-import type { DeepNames, DeepValue } from "@lib/core";
+import { type DeepNames, type DeepValue, ERROR_CAUSES, type FieldMeta } from "@lib/core";
 import type { ReactFieldStrictApi } from "@lib/react";
 import type { FormFieldProps } from "@src/components/form";
 
@@ -19,10 +19,22 @@ function makeFieldRenderer<TField extends ReactFieldStrictApi<any, any>, TSelect
   };
 }
 
+function getFirstFieldError<TValues>(errors: FieldMeta<TValues>["errors"]) {
+  for (const cause of ERROR_CAUSES) {
+    const first = errors[cause].at(0);
+
+    if (first != null) {
+      return first;
+    }
+  }
+
+  return undefined;
+}
+
 export function selectFieldProps<TValues, TKey extends DeepNames<TValues>>(
   field: ReactFieldStrictApi<TValues, TKey>,
 ) {
-  const error = field.errors.at(0);
+  const error = getFirstFieldError(field.meta.errors);
   const invalid = error != null && (field.meta.isBlurred || field.form.meta.get().submitCount > 0);
 
   const fieldProps = {

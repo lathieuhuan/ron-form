@@ -36,7 +36,7 @@ export function createContexts<TFormValues>() {
     children: (meta: FormMeta, form: FormApi<TFormValues>) => ReactElement;
   }) {
     const form = useContext(FormContext);
-    const meta = useSyncExternalStore(form.meta.subscribe, form.meta.get);
+    const meta = useSyncExternalStore(form.meta.subscribe, form.meta.get, form.meta.get);
 
     return props.children(meta, form);
   }

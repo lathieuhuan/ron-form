@@ -5,6 +5,7 @@ import {
   ERROR_CAUSES,
   VALIDATION_CAUSES,
 } from "./constants";
+import { FieldControl } from "./FieldControl";
 import type { FieldId } from "./FieldIdentityRegistry";
 import type { AsyncValidationSpec, FormCoreOptions, ValidationSpec } from "./FormCore";
 import { FormCore } from "./FormCore";
@@ -81,6 +82,7 @@ export class FormControl<TFormValues>
   onSubmitFailed?: FormControlOptions<TFormValues>["onSubmitFailed"];
 
   valueSubjects: ValueSubjects<TFormValues, DeepNames<TFormValues>> = new Map();
+  fieldControls: Map<DeepNames<TFormValues>, FieldControl<TFormValues, any>> = new Map();
   unsubscribers: Noop[] = [];
 
   constructor(options: FormControlOptions<TFormValues> = {}) {
@@ -101,6 +103,19 @@ export class FormControl<TFormValues>
       }
     }
   }
+
+  getField = <TField extends DeepNames<TFormValues>>(
+    name: TField,
+  ): FieldControl<TFormValues, TField> => {
+    let field = this.fieldControls.get(name);
+
+    if (!field) {
+      field = new FieldControl(this, name);
+      this.fieldControls.set(name, field);
+    }
+
+    return field;
+  };
 
   /**
    * @public
@@ -860,6 +875,15 @@ export class FormControl<TFormValues>
 
     this.fieldMetaMap.clear();
     this.fieldIdRegistry.clear();
+
+    for (const name of this.fieldControls.keys()) {
+      const hasFieldSubscribers = (this.fieldSubjects.get(name)?.observers.length ?? 0) > 0;
+      const hasValueSubscribers = (this.valueSubjects.get(name)?.observers.length ?? 0) > 0;
+
+      if (!hasFieldSubscribers && !hasValueSubscribers) {
+        this.fieldControls.delete(name);
+      }
+    }
 
     const values = cache((name: DeepNames<TFormValues>) => this.getFieldValue(name));
 

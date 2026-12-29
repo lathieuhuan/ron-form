@@ -1,8 +1,6 @@
 import type {
   DeepNames,
-  DeepValue,
   FieldApi,
-  FieldError,
   FieldMeta,
   FieldState,
   FormApi,
@@ -15,7 +13,6 @@ export interface ReactFieldLooseApi<TFormValues> {
   name: string;
   value: any;
   meta: FieldMeta<TFormValues>;
-  errors: FieldError<string>[];
   form: FormApi<TFormValues>;
   handleChange(value: any, options?: HandleChangeOptions): void;
   handleBlur(): void;
@@ -28,10 +25,7 @@ export interface ReactFieldStrictApi<
     FieldApi<TFormValues, TName> {
   id: string;
   name: TName;
-  errors: FieldError<string>[];
   form: FormApi<TFormValues>;
-  handleChange(value: DeepValue<TFormValues, TName>, options?: HandleChangeOptions): void;
-  handleBlur(): void;
 }
 
 // TODO remove if not used

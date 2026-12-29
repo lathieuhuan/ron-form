@@ -372,4 +372,96 @@ describe("FieldControl", () => {
       });
     });
   });
+
+  describe("store API (getSnapshot, subscribe, getValue, subscribeValue, form.getField)", () => {
+    it("caches FieldControl instances per field on FormControl.getField", () => {
+      const form = new FormControl({ defaultValues });
+
+      const first = form.getField("name");
+      const second = form.getField("name");
+      const other = form.getField("email");
+
+      expect(first).toBe(second);
+      expect(first).not.toBe(other);
+    });
+
+    it("prunes unsubscribed FieldControls on reset while keeping subscribed ones", () => {
+      const form = new FormControl({ defaultValues });
+
+      const subscribedField = form.getField("name");
+      const unsubscribedField = form.getField("email");
+      const unsub = subscribedField.subscribe(() => {});
+
+      form.reset();
+
+      expect(form.getField("name")).toBe(subscribedField);
+      expect(form.getField("email")).not.toBe(unsubscribedField);
+
+      unsub();
+    });
+
+    it("returns a referentially stable snapshot until value or meta changes", () => {
+      const form = new FormControl({ defaultValues });
+      const field = form.getField("name");
+
+      const snap1 = field.getSnapshot();
+      const snap2 = field.getSnapshot();
+
+      expect(snap1).toBe(snap2);
+      expect(snap1.value).toBe("John");
+      expect(snap1.meta).toBe(DEFAULT_META);
+
+      field.handleChange("Jane");
+      const snap3 = field.getSnapshot();
+
+      expect(snap3).not.toBe(snap1);
+      expect(snap3.value).toBe("Jane");
+      expect(snap3.meta.isDirty).toBe(true);
+      expect(field.getSnapshot()).toBe(snap3);
+    });
+
+    it("updates snapshot when validation meta changes", () => {
+      const form = new FormControl({
+        defaultValues,
+        changeValidators: {
+          name: (v) => (v.length < 3 ? "Too short" : null),
+        },
+      });
+      const field = form.getField("name");
+
+      field.handleChange("A");
+      const errorSnap = field.getSnapshot();
+      expect(errorSnap.meta.errors.change).toHaveLength(1);
+      expect(errorSnap.meta.errors.change[0].message).toBe("Too short");
+
+      field.handleChange("Alice");
+      const validSnap = field.getSnapshot();
+      expect(validSnap).not.toBe(errorSnap);
+      expect(validSnap.meta.errors.change).toEqual([]);
+    });
+
+    it("subscribes to field state and value changes via FieldControl", () => {
+      const form = new FormControl({ defaultValues });
+      const field = form.getField("name");
+      const fieldListener = vi.fn();
+      const valueListener = vi.fn();
+
+      const unsubField = field.subscribe(fieldListener);
+      const unsubValue = field.subscribeValue(valueListener);
+
+      expect(field.getValue()).toBe("John");
+
+      field.handleBlur();
+      expect(fieldListener).toHaveBeenCalledTimes(1);
+      expect(valueListener).not.toHaveBeenCalled();
+
+      field.handleChange("Jane");
+      expect(field.getValue()).toBe("Jane");
+      expect(fieldListener).toHaveBeenCalledTimes(2);
+      expect(valueListener).toHaveBeenCalledTimes(1);
+
+      unsubField();
+      unsubValue();
+    });
+  });
 });

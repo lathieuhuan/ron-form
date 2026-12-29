@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import type { DeepNames, DeepValue, FormApi } from "../../core";
+import { useSyncExternalStore } from "react";
+import type { DeepNames, DeepValue, FormApi, FormControl } from "../../core";
 
 export interface UseFieldValueProps<TFormValues, TKey extends DeepNames<TFormValues>> {
   name: TKey;
@@ -10,13 +10,7 @@ export function useFieldValue<TFormValues, TKey extends DeepNames<TFormValues>>(
   name,
   form,
 }: UseFieldValueProps<TFormValues, TKey>): DeepValue<TFormValues, TKey> {
-  const [value, setValue] = useState(() => form.getFieldValue(name));
+  const field = (form as FormControl<TFormValues>).getField(name);
 
-  useEffect(() => {
-    return form.subscribeFieldValue(name, ({ value }) => {
-      setValue(value);
-    });
-  }, [form, name]);
-
-  return value;
+  return useSyncExternalStore(field.subscribeValue, field.getValue, field.getValue);
 }

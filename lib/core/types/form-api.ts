@@ -4,6 +4,8 @@ import type { FieldMeta, FieldState, FormMeta } from "./state";
 import type { Updater } from "./utils";
 import type { FieldError, FieldErrors, ValidationCause } from "./validation";
 
+// FOR EXTERNAL USE, do NOT define internal APIs in here
+
 export type FormMetaApi = {
   get(): FormMeta;
   set(changes: Partial<FormMeta> | ((meta: FormMeta) => Partial<FormMeta>)): void;
@@ -57,8 +59,8 @@ export interface FormApiOptions<TFormValues> extends FormCoreOptions<TFormValues
 }
 
 export interface FormApi<TFormValues> {
-  values: TFormValues;
-  meta: FormMetaApi;
+  readonly values: TFormValues;
+  readonly meta: FormMetaApi;
 
   getFieldValue<TField extends DeepNames<TFormValues>>(
     field: TField,
