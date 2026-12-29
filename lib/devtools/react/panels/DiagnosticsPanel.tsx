@@ -5,10 +5,10 @@ import { filterDevToolsEvents } from "../../utils";
 import { JsonTree } from "../components/JsonTree";
 import { formatTime } from "../utils/format";
 
-export interface DiagnosticsPanelProps {
+export type DiagnosticsPanelProps = {
   readonly events: readonly DevToolsEventEntry[];
   readonly onInspectField: (path: string) => void;
-}
+};
 
 const DIAGNOSTIC_CODES: readonly FormDiagnosticCode[] = [
   "SET_VALUE_FAILED",

@@ -18,12 +18,12 @@ function getDefaultSizeForDock(dockPos: DevToolsDockPosition): number {
   return dockPos === "bottom" ? DEFAULT_BOTTOM_HEIGHT : DEFAULT_RIGHT_WIDTH;
 }
 
-interface DevToolsDrawerProps {
+type DevToolsDrawerProps = {
   open: boolean;
   children: ReactNode;
   defaultDockPos: DevToolsDockPosition;
   defaultSize?: number;
-}
+};
 
 export function DevToolsDrawer({
   open,

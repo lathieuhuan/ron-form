@@ -1,16 +1,16 @@
 import { useMemo, useState } from "react";
 import type { FormDebugSnapshot } from "../../../core/types";
 
-export interface ValidatorsSubsPanelProps {
+export type ValidatorsSubsPanelProps = {
   readonly debugSnapshot: FormDebugSnapshot<unknown>;
   readonly onInspectField: (path: string) => void;
-}
+};
 
-interface ValidatorRow {
+type ValidatorRow = {
   readonly key: string;
   readonly kind: "sync" | "async";
   readonly cause: "change" | "blur";
-}
+};
 
 function renderValidatorPattern(pattern: string) {
   const parts = pattern.split("[n]");
@@ -102,13 +102,11 @@ export function ValidatorsSubsPanel({ debugSnapshot, onInspectField }: Validator
                     <td>
                       <span
                         className={`rfdt-pill ${
-                          item.status === "running" ? "rfdt-pill--accent" : "rfdt-pill--warn"
+                          item.status === "running" ? "rfdt-pill--secondary" : "rfdt-pill--warn"
                         }`}
                       >
-                        {item.status === "running" && (
-                          <span className="rfdt-spinner" aria-hidden="true" />
-                        )}
                         {item.status}
+                        {item.status === "running" && "..."}
                       </span>
                     </td>
                   </tr>
@@ -130,8 +128,8 @@ export function ValidatorsSubsPanel({ debugSnapshot, onInspectField }: Validator
               <thead>
                 <tr>
                   <th>Field / Pattern</th>
-                  <th>Type</th>
                   <th>Cause</th>
+                  <th>Type</th>
                 </tr>
               </thead>
               <tbody>
@@ -139,16 +137,16 @@ export function ValidatorsSubsPanel({ debugSnapshot, onInspectField }: Validator
                   <tr key={`${row.kind}-${row.cause}-${row.key}`}>
                     <td>{renderValidatorPattern(row.key)}</td>
                     <td>
+                      <span className="rfdt-pill">{row.cause}</span>
+                    </td>
+                    <td>
                       <span
                         className={`rfdt-pill ${
-                          row.kind === "async" ? "rfdt-pill--purple" : "rfdt-pill--accent"
+                          row.kind === "async" ? "rfdt-pill--accent" : "rfdt-pill--secondary"
                         }`}
                       >
                         {row.kind}
                       </span>
-                    </td>
-                    <td>
-                      <span className="rfdt-pill">{row.cause}</span>
                     </td>
                   </tr>
                 ))}

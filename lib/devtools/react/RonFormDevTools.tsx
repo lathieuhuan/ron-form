@@ -3,8 +3,10 @@ import { createFormDevTools } from "../FormDevTools";
 import type { FormDevTools, RegisteredFormSnapshot } from "../types";
 import { DevToolsClose } from "./components/DevToolsClose";
 import { DevToolsDrawer } from "./components/DevToolsDrawer/DevToolsDrawer";
+import { DevToolsMenu } from "./components/DevToolsMenu";
 import { DevToolsTabs } from "./components/DevToolsTabs";
 import { DevToolsToggle } from "./components/DevToolsToggle";
+import { DockToggle } from "./components/DockToggle";
 import { ExportJsonButton } from "./components/ExportJsonButton";
 import { FieldPicker } from "./components/FieldPicker";
 import { FieldPickerMessage } from "./components/FieldPickerMessage";
@@ -12,7 +14,6 @@ import { FormSelect } from "./components/FormSelect";
 import { BugIcon } from "./components/Icons";
 import { ThemeProvider } from "./components/ThemeProvider";
 import { ThemeToggle } from "./components/ThemeToggle";
-import { ToggleDockButton } from "./components/ToggleDockButton";
 import { useDevToolsAdapters } from "./hooks/useDevToolsAdapters";
 import { useRegisterPropForms } from "./hooks/useRegisterPropForms";
 import { DiagnosticsPanel } from "./panels/DiagnosticsPanel";
@@ -156,60 +157,68 @@ export function RonFormDevTools({
                 />
               )}
 
-              <button
-                type="button"
-                className={`rfdt-btn ${snapshot.paused ? "rfdt-btn--warn" : ""}`}
-                aria-pressed={snapshot.paused}
-                onClick={() => (snapshot.paused ? devTools.resume() : devTools.pause())}
-              >
-                {snapshot.paused ? "Resume" : "Pause"}
-              </button>
+              <div className="rfdt-header-group">
+                <button
+                  type="button"
+                  className={`rfdt-btn ${snapshot.paused ? "rfdt-btn--warn" : ""}`}
+                  aria-pressed={snapshot.paused}
+                  onClick={() => (snapshot.paused ? devTools.resume() : devTools.pause())}
+                >
+                  {snapshot.paused ? "Resume" : "Pause"}
+                </button>
 
-              <button
-                type="button"
-                className="rfdt-btn"
-                disabled={!activeForm}
-                onClick={() => devTools.clear(activeForm?.id)}
-              >
-                Clear
-              </button>
+                <button
+                  type="button"
+                  className="rfdt-btn"
+                  disabled={!activeForm}
+                  onClick={() => devTools.clear(activeForm?.id)}
+                >
+                  Clear
+                </button>
 
-              <button
-                type="button"
-                className="rfdt-btn"
-                disabled={!activeForm}
-                onClick={() => devTools.refresh(activeForm?.id)}
-              >
-                Refresh
-              </button>
+                <button
+                  type="button"
+                  className="rfdt-btn"
+                  disabled={!activeForm}
+                  onClick={() => devTools.refresh(activeForm?.id)}
+                >
+                  Refresh
+                </button>
 
-              <ExportJsonButton disabled={!activeForm} onClick={handleExportJSON} />
+                <ExportJsonButton disabled={!activeForm} onClick={handleExportJSON} />
+              </div>
             </div>
 
-            <div className="rfdt-header-group">
-              <button
-                type="button"
-                className={`rfdt-btn ${consoleLoggerEnabled ? "rfdt-btn--active" : ""}`}
-                title="Toggle Console Logger adapter"
-                aria-pressed={consoleLoggerEnabled}
-                onClick={() => setConsoleLoggerEnabled((prev) => !prev)}
-              >
-                Console Logger
-              </button>
+            <div className="rfdt-header-group rfdt-header-actions">
+              <DevToolsMenu active={consoleLoggerEnabled || strictModeEnabled}>
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={consoleLoggerEnabled}
+                  className="rfdt-menu-item"
+                  title="Toggle Console Logger adapter"
+                  onClick={() => setConsoleLoggerEnabled((prev) => !prev)}
+                >
+                  <span>Console Logger</span>
+                </button>
 
-              <button
-                type="button"
-                className={`rfdt-btn ${strictModeEnabled ? "rfdt-btn--danger" : ""}`}
-                title="Toggle Strict Mode adapter (throws RonFormError on error diagnostics)"
-                aria-pressed={strictModeEnabled}
-                onClick={() => setStrictModeEnabled((prev) => !prev)}
-              >
-                Strict Mode
-              </button>
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={strictModeEnabled}
+                  className="rfdt-menu-item"
+                  title="Toggle Strict Mode adapter (throws RonFormError on error diagnostics)"
+                  onClick={() => setStrictModeEnabled((prev) => !prev)}
+                >
+                  <span>Strict Mode</span>
+                </button>
 
-              <ToggleDockButton />
+                <div className="rfdt-menu-divider" role="separator" />
 
-              <ThemeToggle />
+                <DockToggle />
+
+                <ThemeToggle />
+              </DevToolsMenu>
 
               <DevToolsClose onClick={() => setOpen(false)} />
             </div>

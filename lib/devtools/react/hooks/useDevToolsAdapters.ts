@@ -9,14 +9,14 @@ import type {
   StrictModeOptions,
 } from "../../types";
 
-export interface UseDevToolsAdaptersParams {
+export type UseDevToolsAdaptersParams = {
   devtools: FormDevTools;
   forms: readonly RegisteredFormSnapshot[];
   consoleLoggerEnabled: boolean;
   consoleLoggerOptions?: Omit<ConsoleLoggerOptions, "formName">;
   strictModeEnabled: boolean;
   strictModeOptions?: StrictModeOptions;
-}
+};
 
 export function useDevToolsAdapters({
   devtools,

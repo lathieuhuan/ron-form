@@ -3,11 +3,11 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { resolveFieldPathFromElement } from "../../utils/dom";
 import { FieldPickerContext, type FieldPickerContextType } from "./FieldPicker.context";
 
-interface FieldPickerProps {
+type FieldPickerProps = {
   activeForm: RegisteredFormSnapshot | null;
   children: ReactNode;
   onSelect?: (path: string) => void;
-}
+};
 
 export function FieldPicker({ activeForm, children, onSelect }: FieldPickerProps) {
   const [active, setActive] = useState(false);

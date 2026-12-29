@@ -4,11 +4,11 @@ import type { DevToolsEventEntry, FormDevEventCategory } from "../../types";
 import { filterDevToolsEvents, getEventPath } from "../../utils";
 import { formatInlineValue, formatTime } from "../utils/format";
 
-export interface TimelinePanelProps {
+export type TimelinePanelProps = {
   readonly events: readonly DevToolsEventEntry[];
   readonly droppedEvents: number;
   readonly onInspectField: (path: string) => void;
-}
+};
 
 const CATEGORY_OPTIONS: ReadonlyArray<{ id: FormDevEventCategory; label: string }> = [
   { id: "value", label: "Value" },
@@ -26,9 +26,9 @@ function getCategoryPillClass(category: FormDevEventCategory): string {
     case "diagnostic":
       return "rfdt-pill--error";
     case "validation":
-      return "rfdt-pill--accent";
+      return "rfdt-pill--secondary";
     case "array":
-      return "rfdt-pill--purple";
+      return "rfdt-pill--accent";
     case "value":
       return "rfdt-pill--on";
     case "form":
@@ -48,7 +48,7 @@ function renderEventDetails(event: FormDevEvent) {
         <div className="rfdt-timeline-line">
           <span className="rfdt-pill">{event.cause}</span>
           {event.replacedArray && (
-            <span className="rfdt-pill rfdt-pill--purple">replacedArray</span>
+            <span className="rfdt-pill rfdt-pill--accent">replacedArray</span>
           )}
           <span className="rfdt-diff">
             <span className="rfdt-diff-old">{formatInlineValue(event.oldValue)}</span>
@@ -61,7 +61,7 @@ function renderEventDetails(event: FormDevEvent) {
     case "field:array":
       return (
         <div className="rfdt-timeline-line">
-          <span className="rfdt-pill rfdt-pill--purple">{event.operation}</span>
+          <span className="rfdt-pill rfdt-pill--accent">{event.operation}</span>
           <span className="rfdt-mono rfdt-muted">
             len {event.lengthBefore} → {event.lengthAfter}
           </span>
@@ -133,7 +133,7 @@ function renderEventDetails(event: FormDevEvent) {
       return (
         <div className="rfdt-timeline-line">
           <span className="rfdt-pill">{event.cause}</span>
-          <span className="rfdt-pill rfdt-pill--accent">started</span>
+          <span className="rfdt-pill rfdt-pill--warn">started</span>
         </div>
       );
 

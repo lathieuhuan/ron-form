@@ -8,10 +8,10 @@ const STYLE_ELEMENT_ATTR = "data-rfdt-styles";
 let mountedInstances = 0;
 let injectedStyleElement: HTMLStyleElement | null = null;
 
-interface ThemeProviderProps {
+type ThemeProviderProps = {
   initialTheme?: DevToolsTheme;
   children: ReactNode;
-}
+};
 
 export function ThemeProvider({ initialTheme = "dark", children }: ThemeProviderProps) {
   const [theme, setTheme] = useState<DevToolsTheme>(initialTheme);

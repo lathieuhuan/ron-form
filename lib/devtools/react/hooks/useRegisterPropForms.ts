@@ -3,13 +3,13 @@ import type { Noop } from "../../../core/types";
 import type { AnyInspectableForm, FormDevTools } from "../../types";
 import type { DevToolsFormEntry } from "../types";
 
-export interface UseRegisterPropFormsParams {
+export type UseRegisterPropFormsParams = {
   devTools: FormDevTools;
   form?: AnyInspectableForm;
   formId?: string;
   formName?: string;
   forms?: readonly DevToolsFormEntry[];
-}
+};
 
 export function useRegisterPropForms({
   devTools,

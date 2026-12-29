@@ -5,14 +5,14 @@ import type { RegisteredFormSnapshot } from "../../../types";
 import { JsonTree } from "../../components/JsonTree";
 import { PickerToggleButton } from "./PickerToggleButton";
 
-export interface StatePanelProps {
+export type StatePanelProps = {
   readonly formSnapshot: RegisteredFormSnapshot;
   readonly selectedFieldPath: string | null;
   readonly onSelectField: (path: string) => void;
   readonly onReset: () => void;
   readonly onSubmit: () => void;
   readonly onValidateField: (path: string) => void;
-}
+};
 
 function getFieldErrorCount(field: DebugFieldSnapshot<unknown>): number {
   let count = 0;
@@ -81,7 +81,7 @@ export function StatePanel({
           <span className={`rfdt-pill ${formMeta.isBlurred ? "rfdt-pill--on" : ""}`}>
             blurred: {String(formMeta.isBlurred)}
           </span>
-          <span className={`rfdt-pill ${formMeta.isValidating ? "rfdt-pill--accent" : ""}`}>
+          <span className={`rfdt-pill ${formMeta.isValidating ? "rfdt-pill--secondary" : ""}`}>
             {formMeta.isValidating && <span className="rfdt-spinner" aria-hidden="true" />}
             validating: {String(formMeta.isValidating)}
           </span>
@@ -193,7 +193,7 @@ export function StatePanel({
                     <span className="rfdt-mono" style={{ fontWeight: 700 }}>
                       {activeField.path}
                     </span>
-                    <span className="rfdt-pill rfdt-pill--purple">
+                    <span className="rfdt-pill rfdt-pill--accent">
                       FieldId: {activeField.fieldId ?? "null"}
                     </span>
                   </div>
@@ -215,7 +215,7 @@ export function StatePanel({
                       blurred: {String(activeField.meta.isBlurred)}
                     </span>
                     <span
-                      className={`rfdt-pill ${activeField.meta.isValidating ? "rfdt-pill--accent" : ""}`}
+                      className={`rfdt-pill ${activeField.meta.isValidating ? "rfdt-pill--secondary" : ""}`}
                     >
                       validating: {String(activeField.meta.isValidating)}
                     </span>

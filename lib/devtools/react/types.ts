@@ -11,13 +11,13 @@ export type DevToolsDockPosition = "bottom" | "right";
 export type DevToolsTheme = "dark" | "light";
 export type DevToolsTab = "state" | "diagnostics" | "timeline" | "validators";
 
-export interface DevToolsFormEntry {
+export type DevToolsFormEntry = {
   readonly form: AnyInspectableForm;
   readonly id?: string;
   readonly name?: string;
-}
+};
 
-export interface RonFormDevToolsProps {
+export type RonFormDevToolsProps = {
   /** Single form to inspect (convenience alternative to `forms` or `devtools`) */
   readonly form?: AnyInspectableForm;
   /** Optional ID for the single `form` prop */
@@ -50,4 +50,4 @@ export interface RonFormDevToolsProps {
   readonly defaultStrictMode?: boolean;
   /** Options forwarded to attachStrictMode when enabled */
   readonly strictModeOptions?: StrictModeOptions;
-}
+};

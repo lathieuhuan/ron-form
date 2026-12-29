@@ -286,15 +286,29 @@ describe("RonFormDevTools", () => {
       "email",
     );
 
+    // Options menu starts closed behind the 3-dot button
+    const menuTrigger = container.querySelector('[data-rfdt-menu-trigger="true"]');
+    expect(menuTrigger?.getAttribute("data-active")).toBe("false");
+    expect(container.querySelector('[data-rfdt-menu="true"]')).toBeNull();
+    click(menuTrigger);
+    expect(container.querySelector('[data-rfdt-menu="true"]')).not.toBeNull();
+
     // Toggle Console Logger ON and trigger error diagnostic
-    click(findButtonByText("Console Logger") ?? null);
+    const consoleLoggerBtn = findButtonByText("Console Logger") ?? null;
+    expect(consoleLoggerBtn?.getAttribute("aria-checked")).toBe("false");
+    click(consoleLoggerBtn);
+    expect(consoleLoggerBtn?.getAttribute("aria-checked")).toBe("true");
+    expect(menuTrigger?.getAttribute("data-active")).toBe("true");
     act(() => {
       formB.setFieldValue("profile.age.bad" as "name", "x" as never);
     });
     expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
 
     // Toggle Strict Mode ON -> error diagnostic now throws RonFormError
-    click(findButtonByText("Strict Mode") ?? null);
+    const strictModeBtn = findButtonByText("Strict Mode") ?? null;
+    expect(strictModeBtn?.getAttribute("aria-checked")).toBe("false");
+    click(strictModeBtn);
+    expect(strictModeBtn?.getAttribute("aria-checked")).toBe("true");
     expect(() => {
       act(() => {
         formB.setFieldValue("profile.age.bad" as "name", "x" as never);
@@ -307,10 +321,22 @@ describe("RonFormDevTools", () => {
       container.querySelector('[data-rfdt-drawer="true"]')?.getAttribute("data-dock-pos"),
     ).toBe("right");
 
-    click(findButtonByText("Light") ?? null);
+    click(findButtonByText("Light theme") ?? null);
     expect(container.querySelector('[data-rfdt-root="true"]')?.getAttribute("data-theme")).toBe(
       "light",
     );
+
+    // Pressing Escape closes the menu
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(container.querySelector('[data-rfdt-menu="true"]')).toBeNull();
+
+    // Reopening and clicking outside closes the menu
+    click(container.querySelector('[data-rfdt-menu-trigger="true"]'));
+    expect(container.querySelector('[data-rfdt-menu="true"]')).not.toBeNull();
+    click(container.querySelector('[data-rfdt-panel="state"]'));
+    expect(container.querySelector('[data-rfdt-menu="true"]')).toBeNull();
 
     consoleErrorSpy.mockRestore();
     hostInput.remove();

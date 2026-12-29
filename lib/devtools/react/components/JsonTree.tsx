@@ -1,13 +1,13 @@
 import { useState } from "react";
 
-export interface JsonTreeProps {
+export type JsonTreeProps = {
   readonly value: unknown;
   readonly defaultExpandedDepth?: number;
   readonly onSelectPath?: (path: string) => void;
   readonly selectablePaths?: ReadonlySet<string>;
-}
+};
 
-interface JsonNodeProps {
+type JsonNodeProps = {
   readonly label?: string;
   readonly value: unknown;
   readonly path: string;
@@ -16,7 +16,7 @@ interface JsonNodeProps {
   readonly ancestors: ReadonlySet<object>;
   readonly onSelectPath?: (path: string) => void;
   readonly selectablePaths?: ReadonlySet<string>;
-}
+};
 
 function getEntries(value: object): Array<[string, unknown]> {
   if (Array.isArray(value)) {

@@ -1,11 +1,11 @@
 import type { RegisteredFormSnapshot } from "../../types";
 import type { DevToolsTab } from "../types";
 
-export interface DevToolsTabsProps {
+export type DevToolsTabsProps = {
   activeTab: DevToolsTab;
   activeForm: RegisteredFormSnapshot | null;
   onTabChange: (tab: DevToolsTab) => void;
-}
+};
 
 export function DevToolsTabs({ activeTab, activeForm, onTabChange }: DevToolsTabsProps) {
   return (
@@ -58,7 +58,7 @@ export function DevToolsTabs({ activeTab, activeForm, onTabChange }: DevToolsTab
       >
         Validators &amp; Subs
         {activeForm && activeForm.debugSnapshot.pendingAsync.length > 0 && (
-          <span className="rfdt-badge rfdt-badge--accent">
+          <span className="rfdt-badge rfdt-badge--secondary">
             {activeForm.debugSnapshot.pendingAsync.length}
           </span>
         )}
