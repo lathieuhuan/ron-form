@@ -103,7 +103,8 @@ describe("createContexts", () => {
       expect.objectContaining({
         value: "Janet",
         oldValue: "Jane",
-        cause: "user",
+        cause: "programmatic",
+        form,
       }),
     );
 

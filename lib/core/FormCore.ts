@@ -25,8 +25,8 @@ import type {
 import { clone } from "./utils/clone";
 import { collectFieldPaths } from "./utils/collectFieldPaths";
 import { createSubject, type Observer, type Subject } from "./utils/createSubject";
+import { newPatcher } from "./utils/newPatcher";
 import { get } from "./utils/object";
-import { Patcher } from "./utils/Patcher";
 import { toWildCardDeepName } from "./utils/toWildCardDeepName";
 
 type FieldSubjects<TFormValues, TKey extends DeepNames<TFormValues>> = Map<
@@ -207,12 +207,12 @@ export class FormCore<TFormValues> {
       return meta;
     }
 
-    const errorPatcher = new Patcher(meta.errors);
+    const errorPatcher = newPatcher(meta.errors);
 
     for (const cause of ERROR_CAUSES) {
       const currentErrors = meta.errors[cause];
 
-      if (currentErrors.length === 0 || !currentErrors.some((error) => error.path !== name)) {
+      if (currentErrors.length === 0 || currentErrors.every((error) => error.path === name)) {
         continue;
       }
 
@@ -229,7 +229,7 @@ export class FormCore<TFormValues> {
 
     const updatedMeta: FieldMeta<TFormValues> = {
       ...meta,
-      errors: errorPatcher.value,
+      errors: errorPatcher.current,
     };
 
     this.fieldMetaMap.set(fieldId, updatedMeta);

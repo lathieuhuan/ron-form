@@ -111,6 +111,7 @@ type UpdateReturn<T extends object> = {
   result: T;
 };
 
+/** Only update if value(s) are different, compared by Object.is */
 export function update<T extends object>(obj: T, key: keyof T, value: T[keyof T]): UpdateReturn<T>;
 export function update<T extends object>(obj: T, data: Partial<T>): UpdateReturn<T>;
 export function update<T extends object>(
@@ -122,7 +123,7 @@ export function update<T extends object>(
 
   if (isObject(keyOrData)) {
     for (const key in keyOrData) {
-      if (keyOrData[key] !== obj[key]) {
+      if (!Object.is(keyOrData[key], obj[key])) {
         obj = {
           ...obj,
           ...keyOrData,
@@ -136,7 +137,7 @@ export function update<T extends object>(
     return { success, result: obj };
   }
 
-  if (value !== obj[keyOrData]) {
+  if (!Object.is(value, obj[keyOrData])) {
     obj = {
       ...obj,
       [keyOrData]: value,

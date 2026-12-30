@@ -1,12 +1,16 @@
 import { useSyncExternalStore } from "react";
-import type { DeepNames, FormControl } from "../../core";
-import type { UseFormFieldProps } from "../createContexts";
+import type { DeepNames, FormApi, FormControl } from "../../core";
 import type { ReactFieldStrictApi } from "../types";
 
-export function useField<TFormValues, TKey extends DeepNames<TFormValues>>({
+type UseFieldProps<TFormValues, TName extends DeepNames<TFormValues>> = {
+  name: TName;
+  form: FormApi<TFormValues>;
+};
+
+export function useField<TFormValues, TName extends DeepNames<TFormValues>>({
   name,
   form,
-}: UseFormFieldProps<TFormValues, TKey>): ReactFieldStrictApi<TFormValues, TKey> {
+}: UseFieldProps<TFormValues, TName>): ReactFieldStrictApi<TFormValues, TName> {
   const field = (form as FormControl<TFormValues>).getField(name);
   const { value, meta } = useSyncExternalStore(
     field.subscribe,

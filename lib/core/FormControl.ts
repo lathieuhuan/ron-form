@@ -32,8 +32,8 @@ import { cache } from "./utils/cache";
 import { clone } from "./utils/clone";
 import { collectFieldPaths } from "./utils/collectFieldPaths";
 import { createSubject, type Observer, type Subject } from "./utils/createSubject";
+import { newPatcher } from "./utils/newPatcher";
 import { entries, get, isPlainObject, keys, set, update } from "./utils/object";
-import { Patcher } from "./utils/Patcher";
 import { parseRawError } from "./utils/parseRawError";
 import { parseWildcardDeepNames } from "./utils/parseWildcardDeepNames";
 import { transformErrors } from "./utils/transformErrors";
@@ -156,7 +156,7 @@ export class FormControl<TFormValues>
     options: ValidateSyncOptions,
   ) => {
     const { cause, name } = spec;
-    const metaPatcher = new Patcher(this.getFieldMeta(name));
+    const metaPatcher = newPatcher(this.getFieldMeta(name));
 
     if (options.shouldBlur) {
       metaPatcher.set("isBlurred", true);
@@ -169,7 +169,7 @@ export class FormControl<TFormValues>
     }
 
     const errors = this._runSyncValidator(spec);
-    const currentErrors = metaPatcher.value.errors;
+    const currentErrors = metaPatcher.current.errors;
 
     if (errors.length || currentErrors[cause].length) {
       metaPatcher.set("errors", {
@@ -178,7 +178,7 @@ export class FormControl<TFormValues>
       });
     }
 
-    return metaPatcher.value;
+    return metaPatcher.current;
   };
 
   /**
@@ -721,7 +721,7 @@ export class FormControl<TFormValues>
 
     const updateField = (name: DeepNames<TFormValues>, cause: ValidationCause) => {
       const update = updateMap.get(name);
-      const metaPatcher = new Patcher(update?.meta || this.getFieldMeta(name));
+      const metaPatcher = newPatcher(update?.meta || this.getFieldMeta(name));
       const value = update?.value || this.getFieldValue(name);
 
       metaPatcher.set("isTouched", true);
@@ -738,7 +738,7 @@ export class FormControl<TFormValues>
       }
 
       updateMap.set(name, {
-        meta: metaPatcher.value,
+        meta: metaPatcher.current,
         value,
       });
     };
