@@ -11,8 +11,6 @@ export function FormSelect({ forms, className = "", ...rest }: FormSelectProps) 
       className={`rfdt-select ${className}`}
       aria-label="Select form"
       data-rfdt-form-select="true"
-      // value={activeForm?.id ?? ""}
-      // onChange={(e) => onSelectForm(e.target.value)}
       {...rest}
     >
       {forms.map((f) => {

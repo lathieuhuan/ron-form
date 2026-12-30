@@ -4,7 +4,7 @@ import type { FieldMeta, FieldState, FormMeta } from "./state";
 import type { Updater } from "./utils";
 import type { FieldError, FieldErrors, ValidationCause } from "./validation";
 
-// FOR EXTERNAL USE, do NOT define internal APIs in here
+// FOR EXTERNAL USE, do NOT define internal-only APIs in here
 
 export type FormMetaApi = {
   get(): FormMeta;
