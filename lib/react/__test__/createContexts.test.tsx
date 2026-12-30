@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { act } from "react-dom/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FormControl } from "../../core";
-import { createContexts } from "../createContexts";
+import { createFormContext } from "../createFormContext";
 import type { ReactFieldStrictApi } from "../types";
 
 type TestValues = {
@@ -26,7 +26,7 @@ function render(ui: ReactElement) {
   });
 }
 
-describe("createContexts", () => {
+describe("createFormContext", () => {
   beforeEach(() => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     container = document.createElement("div");
@@ -43,7 +43,7 @@ describe("createContexts", () => {
   });
 
   it("throws when useFormInstance, Field, or FormMeta is rendered outside <Form>", () => {
-    const { useFormInstance, Field, FormMeta } = createContexts<TestValues>();
+    const { useFormInstance, Field, FormMeta } = createFormContext<TestValues>();
     const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     function UseFormInstanceConsumer() {
@@ -67,7 +67,7 @@ describe("createContexts", () => {
   });
 
   it("updates Field via handleChange with default 'programmatic' cause and explicit cause override", () => {
-    const { Form, Field } = createContexts<TestValues>();
+    const { Form, Field } = createFormContext<TestValues>();
     const subscriber = vi.fn();
     const form = new FormControl<TestValues>({
       defaultValues: { firstName: "Jane", lastName: "Doe" },
@@ -121,7 +121,7 @@ describe("createContexts", () => {
   });
 
   it("updates FormMeta on form meta changes and supports ReactNode returns", () => {
-    const { Form, FormMeta } = createContexts<TestValues>();
+    const { Form, FormMeta } = createFormContext<TestValues>();
     const form = new FormControl<TestValues>({
       defaultValues: { firstName: "Jane", lastName: "Doe" },
     });

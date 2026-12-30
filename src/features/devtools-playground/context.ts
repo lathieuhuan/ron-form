@@ -1,5 +1,5 @@
 import { delay } from "@lib/core/utils/delay";
-import { createContexts, type UseFormOptions } from "@lib/react";
+import { createFormContext, type UseFormOptions } from "@lib/react";
 import { require } from "@src/utils/validation";
 
 export type PlaygroundItem = {
@@ -14,7 +14,7 @@ export interface PlaygroundFormValues {
 }
 
 export const { FormContext, Form, Field, useForm, useFormInstance } =
-  createContexts<PlaygroundFormValues>();
+  createFormContext<PlaygroundFormValues>();
 
 export const playgroundFormOptions: UseFormOptions<PlaygroundFormValues> = {
   defaultValues: {

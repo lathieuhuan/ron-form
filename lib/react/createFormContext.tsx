@@ -18,7 +18,7 @@ export type FieldProps<TFormValues, TName extends DeepNames<TFormValues>> = Pick
 /**
  * Optional ergonomic helper for isolated, strongly typed forms.
  */
-export function createContexts<TFormValues>() {
+export function createFormContext<TFormValues>() {
   const FormContext = createContext<FormApi<TFormValues> | null>(null);
 
   function useFormInstance(): FormApi<TFormValues> {

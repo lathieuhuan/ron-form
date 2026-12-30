@@ -17,7 +17,7 @@ lib/
 │   ├── RonFormError           — typed library exception with code, context, and cause
 │   └── types/                 — interfaces for APIs, states, deep/wildcard names, validation, errors, dev events
 ├── react/                     # React bindings
-│   ├── createContexts()       — optional context shortcut for isolated, strongly typed forms (Form, Field, FormMeta, useFormInstance)
+│   ├── createFormContext()       — optional context shortcut for isolated, strongly typed forms (Form, Field, FormMeta, useFormInstance)
 │   ├── fieldArray()           — creates a FieldArrayControl adapter for an array field
 │   └── hooks/                 — standalone form-accepting hooks: useForm, useField, useFieldMeta, useFieldValue, useFormMeta
 └── devtools/                  # Optional DevTools (separate entrypoints, tree-shaken from prod)

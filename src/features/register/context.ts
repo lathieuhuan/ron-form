@@ -1,4 +1,4 @@
-import { createContexts, type UseFormOptions } from "@lib/react";
+import { createFormContext, type UseFormOptions } from "@lib/react";
 import { isEmailAvailable, isEmailValid, isUsernameAvailable } from "./services";
 
 export interface RegisterFormValues {
@@ -9,7 +9,7 @@ export interface RegisterFormValues {
 }
 
 export const { FormContext, Form, FormMeta, Field, useForm, useFormInstance } =
-  createContexts<RegisterFormValues>();
+  createFormContext<RegisterFormValues>();
 
 export const useFormOptions: UseFormOptions<RegisterFormValues> = {
   defaultValues: {

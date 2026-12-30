@@ -1,4 +1,4 @@
-import { createContexts, type UseFormOptions } from "@lib/react";
+import { createFormContext, type UseFormOptions } from "@lib/react";
 import { require } from "@src/utils/validation";
 import { getAddressByCitizenId } from "./services";
 
@@ -14,7 +14,7 @@ export interface PersonalInfoFormValues {
 }
 
 export const { FormContext, Form, FormMeta, Field, useForm, useFormInstance } =
-  createContexts<PersonalInfoFormValues>();
+  createFormContext<PersonalInfoFormValues>();
 
 export const useFormOptions: UseFormOptions<PersonalInfoFormValues> = {
   defaultValues: {

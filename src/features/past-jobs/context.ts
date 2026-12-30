@@ -1,5 +1,5 @@
 import { delay } from "@lib/core/utils/delay";
-import { createContexts, type UseFormOptions } from "@lib/react";
+import { createFormContext, type UseFormOptions } from "@lib/react";
 import { require } from "@src/utils/validation";
 
 export type PastJob = {
@@ -14,7 +14,7 @@ export interface PastJobsFormValues {
 }
 
 export const { FormContext, Form, FormMeta, Field, useForm, useFormInstance } =
-  createContexts<PastJobsFormValues>();
+  createFormContext<PastJobsFormValues>();
 
 export const useFormOptions: UseFormOptions<PastJobsFormValues> = {
   defaultValues: {

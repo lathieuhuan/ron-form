@@ -27,9 +27,9 @@
 
 [✓] hook `useForm`
 [✓] hook `useField` & `useFieldValue`
-[✓] generic `createContexts<TFormValues>()` to produce typed hooks and components
-[✓] (createContexts) `useFormInstance`
-[✓] (createContexts) `Form`, `FormMeta`, `Field`
+[✓] generic `createFormContext<TFormValues>()` to produce typed hooks and components
+[✓] (createFormContext) `useFormInstance`
+[✓] (createFormContext) `Form`, `FormMeta`, `Field`
 [ ] hook `useFieldValues` — subscription for multiple field values
 [ ] Focus & scroll to first invalid field
 
@@ -57,5 +57,5 @@
 
 - [ ] Test clearing values (`undefined` / `null`)
 - [ ] Decide public vs internal APIs (`_` prefix / `private`, `FormControl implements FormApi`) and narrow cross-control internal access
-- [ ] Add unit tests for `lib/react` (hooks and `createContexts`)
+- [ ] Add unit tests for `lib/react` (hooks and `createFormContext`)
 - [ ] Add type tests (`.test-d.ts` / `.test-d.tsx`) for `lib/core` types and `lib/react` bindings
