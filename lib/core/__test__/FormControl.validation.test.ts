@@ -15,13 +15,13 @@ describe("FormControl validation", () => {
   describe("_validateAsync", () => {
     it("returns immediately when no async validator is registered", async () => {
       const form = new FormControl({ defaultValues });
-      const updateAndNotifyField = vi.spyOn(form, "updateAndNotifyField");
+      const updateAndNotifyFieldMeta = vi.spyOn(form, "updateAndNotifyFieldMeta");
 
       const validationSpec = form.asyncValidationSpec("change", "name");
       const errors = await form._validateAsync(validationSpec, new AbortController());
 
       expect(errors).toEqual([]);
-      expect(updateAndNotifyField).not.toHaveBeenCalled();
+      expect(updateAndNotifyFieldMeta).not.toHaveBeenCalled();
       expect(form.getFieldMeta("name").isValidating).toBe(false);
     });
 
@@ -31,9 +31,9 @@ describe("FormControl validation", () => {
         defaultValues,
         changeAsyncValidators: { name: validator },
       });
-      const fieldSubscriber = vi.fn();
+      const metaSubscriber = vi.fn();
 
-      form.subscribeField("name", fieldSubscriber);
+      form.subscribeFieldMeta("name", metaSubscriber);
 
       const validationSpec = form.asyncValidationSpec("change", "name");
       await form._validateAsync(validationSpec, new AbortController());
@@ -48,19 +48,17 @@ describe("FormControl validation", () => {
         },
       ]);
       expect(form.getFieldMeta("name").isValidating).toBe(false);
-      expect(fieldSubscriber).toHaveBeenLastCalledWith(
+      expect(metaSubscriber).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          meta: expect.objectContaining({
-            errors: expect.objectContaining({
-              changeAsync: [
-                {
-                  path: "name",
-                  type: "changeAsync",
-                  message: "Async error",
-                  meta: {},
-                },
-              ],
-            }),
+          errors: expect.objectContaining({
+            changeAsync: [
+              {
+                path: "name",
+                type: "changeAsync",
+                message: "Async error",
+                meta: {},
+              },
+            ],
           }),
         }),
       );
@@ -81,13 +79,13 @@ describe("FormControl validation", () => {
         isValidating: true,
       });
 
-      const updateAndNotifyField = vi.spyOn(form, "updateAndNotifyField");
+      const updateAndNotifyFieldMeta = vi.spyOn(form, "updateAndNotifyFieldMeta");
 
       const validationSpec = form.asyncValidationSpec("change", "name");
       await form._validateAsync(validationSpec, new AbortController());
 
-      const validatingOnlyUpdates = updateAndNotifyField.mock.calls.filter(
-        ([, changes]) => changes.meta?.isValidating === true && changes.value === undefined,
+      const validatingOnlyUpdates = updateAndNotifyFieldMeta.mock.calls.filter(
+        ([, meta]) => meta.isValidating === true,
       );
 
       expect(validatingOnlyUpdates).toHaveLength(0);
@@ -166,9 +164,9 @@ describe("FormControl validation", () => {
         defaultValues,
         changeAsyncValidators: { name: validator },
       });
-      const fieldSubscriber = vi.fn();
+      const metaSubscriber = vi.fn();
 
-      form.subscribeField("name", fieldSubscriber);
+      form.subscribeFieldMeta("name", metaSubscriber);
 
       const validationSpec = form.asyncValidationSpec("change", "name");
       const validation = form._validateAsync(validationSpec, new AbortController());
@@ -177,10 +175,8 @@ describe("FormControl validation", () => {
 
       expect(form.getFieldMeta("name").isValidating).toBe(true);
       expect(form.runningValidatorMap.isAnyRunning("name")).toBe(true);
-      expect(fieldSubscriber).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          meta: expect.objectContaining({ isValidating: true }),
-        }),
+      expect(metaSubscriber).toHaveBeenLastCalledWith(
+        expect.objectContaining({ isValidating: true }),
       );
 
       resolveValidator(undefined);
@@ -359,9 +355,9 @@ describe("FormControl validation", () => {
   describe("_validateSync", () => {
     it("returns empty errors when no sync validator is registered", () => {
       const form = new FormControl({ defaultValues });
-      const fieldSubscriber = vi.fn();
+      const metaSubscriber = vi.fn();
 
-      form.subscribeField("name", fieldSubscriber);
+      form.subscribeFieldMeta("name", metaSubscriber);
 
       const validationSpec = form.validationSpec("change", "name");
       const meta = form._validateSync(validationSpec, {
@@ -378,7 +374,7 @@ describe("FormControl validation", () => {
         isDirty: false,
         isValidating: false,
       });
-      expect(fieldSubscriber).not.toHaveBeenCalled();
+      expect(metaSubscriber).not.toHaveBeenCalled();
     });
 
     it("validates with the current field value and returns sync errors", () => {
@@ -387,9 +383,9 @@ describe("FormControl validation", () => {
         defaultValues,
         changeValidators: { name: validator },
       });
-      const fieldSubscriber = vi.fn();
+      const metaSubscriber = vi.fn();
 
-      form.subscribeField("name", fieldSubscriber);
+      form.subscribeFieldMeta("name", metaSubscriber);
 
       const validationSpec = form.validationSpec("change", "name");
       const meta = form._validateSync(validationSpec, {
@@ -410,7 +406,7 @@ describe("FormControl validation", () => {
       expect(validator).toHaveBeenCalledWith("John", form);
       expect(meta.errors.change).toEqual(expectedErrors);
       expect(form.getFieldErrorMap("name").change).toEqual([]);
-      expect(fieldSubscriber).not.toHaveBeenCalled();
+      expect(metaSubscriber).not.toHaveBeenCalled();
     });
 
     it("validates with blur validators when cause is blur", () => {
@@ -583,9 +579,9 @@ describe("FormControl validation", () => {
 
     it("should return current meta when no changes", () => {
       const form = new FormControl({ defaultValues });
-      const fieldSubscriber = vi.fn();
+      const metaSubscriber = vi.fn();
 
-      form.subscribeField("name", fieldSubscriber);
+      form.subscribeFieldMeta("name", metaSubscriber);
 
       const validationSpec = form.validationSpec("change", "name");
       const meta = form._validateSync(validationSpec, {
@@ -595,7 +591,7 @@ describe("FormControl validation", () => {
       });
 
       expect(meta).toEqual(form.getFieldMeta("name"));
-      expect(fieldSubscriber).not.toHaveBeenCalled();
+      expect(metaSubscriber).not.toHaveBeenCalled();
     });
   });
 
@@ -742,16 +738,16 @@ describe("FormControl validation", () => {
   describe("validateAsync", () => {
     it("returns an empty array when no async validator is registered", async () => {
       const form = new FormControl({ defaultValues });
-      const fieldSubscriber = vi.fn();
+      const metaSubscriber = vi.fn();
 
-      form.subscribeField("name", fieldSubscriber);
+      form.subscribeFieldMeta("name", metaSubscriber);
 
       const errors = await form.validateAsync("name", "change");
 
       expect(errors).toEqual([]);
       expect(form.getFieldErrorMap("name").changeAsync).toEqual([]);
       expect(form.meta.get().isValidating).toBe(false);
-      expect(fieldSubscriber).not.toHaveBeenCalled();
+      expect(metaSubscriber).not.toHaveBeenCalled();
     });
 
     it("validates with the current field value and stores async errors", async () => {
@@ -760,9 +756,9 @@ describe("FormControl validation", () => {
         defaultValues,
         changeAsyncValidators: { name: validator },
       });
-      const fieldSubscriber = vi.fn();
+      const metaSubscriber = vi.fn();
 
-      form.subscribeField("name", fieldSubscriber);
+      form.subscribeFieldMeta("name", metaSubscriber);
 
       const errors = await form.validateAsync("name", "change");
 
@@ -778,12 +774,10 @@ describe("FormControl validation", () => {
       expect(form.getFieldErrorMap("name").changeAsync).toEqual(errors);
       expect(form.getFieldMeta("name").isValidating).toBe(false);
       expect(form.meta.get().isValidating).toBe(false);
-      expect(fieldSubscriber).toHaveBeenLastCalledWith(
+      expect(metaSubscriber).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          meta: expect.objectContaining({
-            errors: expect.objectContaining({
-              changeAsync: errors,
-            }),
+          errors: expect.objectContaining({
+            changeAsync: errors,
           }),
         }),
       );
@@ -1108,9 +1102,9 @@ describe("FormControl validation", () => {
         },
         asyncDebounceMs: 100,
       });
-      const fieldSubscriber = vi.fn();
+      const metaSubscriber = vi.fn();
 
-      form.subscribeField("name", fieldSubscriber);
+      form.subscribeFieldMeta("name", metaSubscriber);
       form.setFieldValue("name", "Jane");
 
       expect(asyncValidator).not.toHaveBeenCalled();
@@ -1127,20 +1121,17 @@ describe("FormControl validation", () => {
         },
       ]);
       expect(form.getFieldMeta("name").isValidating).toBe(false);
-      expect(fieldSubscriber).toHaveBeenLastCalledWith(
+      expect(metaSubscriber).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          value: "Jane",
-          meta: expect.objectContaining({
-            errors: expect.objectContaining({
-              changeAsync: [
-                {
-                  path: "name",
-                  type: "changeAsync",
-                  message: "Async error",
-                  meta: {},
-                },
-              ],
-            }),
+          errors: expect.objectContaining({
+            changeAsync: [
+              {
+                path: "name",
+                type: "changeAsync",
+                message: "Async error",
+                meta: {},
+              },
+            ],
           }),
         }),
       );

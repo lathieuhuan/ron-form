@@ -312,15 +312,15 @@ describe("createFormDevTools", () => {
       devtools.selectForm("nonexistent");
       expect(devtools.getSnapshot().selectedFormId).toBe(FORM_B_ID);
 
-      const unsubField = formB.subscribeField("email", () => {});
+      const unsubMeta = formB.subscribeFieldMeta("email", () => {});
       devtools.refresh(FORM_B_ID);
 
       const emailField = devtools
         .getFormSnapshot(FORM_B_ID)
         ?.debugSnapshot.fields.find((f) => f.path === "email");
-      expect(emailField?.fieldSubscriberCount).toBe(1);
+      expect(emailField?.metaSubscriberCount).toBe(1);
 
-      unsubField();
+      unsubMeta();
     });
   });
 
@@ -498,9 +498,7 @@ describe("createFormDevTools", () => {
       const devtools = createFormDevTools();
       devtools.register(core, { id: FORM_A_ID });
 
-      core.updateAndNotifyField("name", {
-        meta: { ...DEFAULT_META, isTouched: true },
-      });
+      core.updateAndNotifyFieldMeta("name", { ...DEFAULT_META, isTouched: true });
 
       expect(devtools.getEvents(FORM_A_ID, { types: ["field:meta"] })).toHaveLength(1);
       expect(devtools.reset(FORM_A_ID)).toBe(false);

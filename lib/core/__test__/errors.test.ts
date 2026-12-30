@@ -94,9 +94,7 @@ describe("hard invariant throws", () => {
       expect(form.fieldMetaMap.size).toBe(0);
 
       // Populate fieldMetaMap and re-test
-      form.updateAndNotifyField("name", {
-        meta: { ...DEFAULT_META, isTouched: true },
-      });
+      form.updateAndNotifyFieldMeta("name", { ...DEFAULT_META, isTouched: true });
       expect(form.fieldMetaMap.size).toBe(1);
 
       let nonEmptyMapError: unknown;
@@ -369,15 +367,12 @@ describe("runtime diagnostics", () => {
       const diagnostics = collectDiagnostics(form);
       const removedSubscriber = vi.fn();
 
-      form.subscribeField("contacts.1.name", removedSubscriber);
+      form.subscribeFieldMeta("contacts.1.name", removedSubscriber);
 
       // Shrink with validation enabled
       form.setFieldValue("contacts", [{ name: "Only one" }]);
       expect(diagnostics).toHaveLength(0);
-      expect(removedSubscriber).toHaveBeenCalledWith({
-        value: undefined,
-        meta: DEFAULT_META,
-      });
+      expect(removedSubscriber).toHaveBeenCalledWith(DEFAULT_META);
 
       // Reset to 2 items and shrink with dontValidate: true
       form.setFieldValue("contacts", [{ name: "A" }, { name: "B" }], { dontValidate: true });
@@ -385,10 +380,7 @@ describe("runtime diagnostics", () => {
 
       form.setFieldValue("contacts", [{ name: "A" }], { dontValidate: true });
       expect(diagnostics).toHaveLength(0);
-      expect(removedSubscriber).toHaveBeenCalledWith({
-        value: undefined,
-        meta: DEFAULT_META,
-      });
+      expect(removedSubscriber).toHaveBeenCalledWith(DEFAULT_META);
     });
   });
 

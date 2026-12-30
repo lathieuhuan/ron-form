@@ -1,4 +1,4 @@
-import { fieldArray, useFieldArrayValue } from "@lib/react";
+import { fieldArray, useFieldValue } from "@lib/react";
 import { useMemo } from "react";
 import { useFormInstance } from "./context";
 import { PastJob } from "./PastJob";
@@ -6,7 +6,7 @@ import { PastJob } from "./PastJob";
 export function PastJobs() {
   const form = useFormInstance();
 
-  const pastJobs = useFieldArrayValue({
+  const pastJobs = useFieldValue({
     form,
     name: "pastJobs",
   });

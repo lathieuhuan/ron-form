@@ -3,8 +3,6 @@ import { DEFAULT_META } from "../constants";
 import { FieldArrayControl } from "../FieldArrayControl";
 import { FormControl } from "../FormControl";
 
-// TOCHECK
-
 type FormValues = {
   contacts: Array<{
     name: string;

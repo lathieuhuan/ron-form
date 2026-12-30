@@ -380,23 +380,32 @@ describe("FormControl setFieldValue", () => {
     ]);
   });
 
-  it("notifies field subscribers", () => {
+  it("notifies field meta subscribers when meta changes and skips on value-only changes", () => {
     const form = new FormControl({
       defaultValues,
     });
     const subscriber = vi.fn();
 
-    form.subscribeField("name", subscriber);
+    form.subscribeFieldMeta("name", subscriber);
     form.setFieldValue("name", "Jane");
 
-    expect(subscriber).toHaveBeenCalledWith(
-      expect.objectContaining({
-        value: "Jane",
-      }),
-    );
+    expect(subscriber).toHaveBeenCalledOnce();
+    expect(subscriber).toHaveBeenCalledWith({
+      ...DEFAULT_META,
+      isTouched: true,
+      isDirty: true,
+    });
+
+    // Subsequent value-only change does not notify meta subscribers
+    form.setFieldValue("name", "Janet");
+    expect(subscriber).toHaveBeenCalledOnce();
+
+    // Nor does dontValidate when meta flags are unchanged
+    form.setFieldValue("name", "Janice", { dontValidate: true });
+    expect(subscriber).toHaveBeenCalledOnce();
   });
 
-  it("notifies subscribers on nested subFields when setting a parent object", () => {
+  it("notifies meta subscribers on nested subFields when setting a parent object", () => {
     const form = new FormControl({
       defaultValues,
       changeValidators: {
@@ -405,14 +414,15 @@ describe("FormControl setFieldValue", () => {
     });
     const profileAgeSubscriber = vi.fn();
 
-    form.subscribeField("profile.age", profileAgeSubscriber);
+    form.subscribeFieldMeta("profile.age", profileAgeSubscriber);
     form.setFieldValue("profile", { age: 25 });
 
-    expect(profileAgeSubscriber).toHaveBeenCalledWith(
-      expect.objectContaining({
-        value: 25,
-      }),
-    );
+    expect(profileAgeSubscriber).toHaveBeenCalledOnce();
+    expect(profileAgeSubscriber).toHaveBeenCalledWith({
+      ...DEFAULT_META,
+      isTouched: true,
+      isDirty: true,
+    });
   });
 
   it("schedules async validation on nested subFields when setting a parent object", async () => {

@@ -18,7 +18,6 @@ import type {
   FieldError,
   FieldErrors,
   FieldMeta,
-  FieldState,
   FormApi,
   FormDebugSnapshot,
   Noop,
@@ -28,7 +27,6 @@ import type {
   ValidationCause,
   ValidationResult,
 } from "./types";
-import { cache } from "./utils/cache";
 import { clone } from "./utils/clone";
 import { collectFieldPaths } from "./utils/collectFieldPaths";
 import { createSubject, type Observer, type Subject } from "./utils/createSubject";
@@ -198,9 +196,7 @@ export class FormControl<TFormValues>
       shouldDirty,
     });
 
-    const updated = this.updateAndNotifyField(name, {
-      meta,
-    });
+    const updated = this.updateAndNotifyFieldMeta(name, meta);
 
     if (updated) {
       this.syncMeta();
@@ -275,9 +271,7 @@ export class FormControl<TFormValues>
       );
 
       if (success) {
-        this.updateAndNotifyField(currentField, {
-          meta: result,
-        });
+        this.updateAndNotifyFieldMeta(currentField, result);
         this.syncMeta();
       }
     };
@@ -289,7 +283,7 @@ export class FormControl<TFormValues>
       const { success, result } = update(this.getFieldMeta(spec.name), "isValidating", true);
 
       if (success) {
-        this.updateAndNotifyField(spec.name, { meta: result });
+        this.updateAndNotifyFieldMeta(spec.name, result);
       }
     }
 
@@ -344,12 +338,10 @@ export class FormControl<TFormValues>
       [`${cause}Async`]: errors,
     };
 
-    this.updateAndNotifyField(currentField, {
-      meta: {
-        ...meta,
-        isValidating: this.runningValidatorMap.isAnyRunning(fieldId),
-        errors: newErrors,
-      },
+    this.updateAndNotifyFieldMeta(currentField, {
+      ...meta,
+      isValidating: this.runningValidatorMap.isAnyRunning(fieldId),
+      errors: newErrors,
     });
 
     this._emitDevEvent(() => ({
@@ -562,7 +554,7 @@ export class FormControl<TFormValues>
         notifiedFields.add(subField as DeepNames<TFormValues>);
       });
 
-      for (const subscribedField of [...this.fieldSubjects.keys(), ...this.valueSubjects.keys()]) {
+      for (const subscribedField of [...this.metaSubjects.keys(), ...this.valueSubjects.keys()]) {
         if (subscribedField === name || subscribedField.startsWith(`${name}.`)) {
           notifiedFields.add(subscribedField);
         }
@@ -575,23 +567,19 @@ export class FormControl<TFormValues>
         const isPresent = presentFields.has(subField);
 
         if (isPresent) {
-          const meta = this.getFieldMeta(subField);
-          const newMeta: FieldMeta<TFormValues> = {
-            ...meta,
-            isTouched: dontTouch ? meta.isTouched : true,
-            isDirty: dontDirty ? meta.isDirty : true,
-            isValidating: false,
-          };
+          const metaPatcher = newPatcher(this.getFieldMeta(subField));
 
-          this.updateAndNotifyField(subField, {
-            value: subFieldValue,
-            meta: newMeta,
-          });
+          if (!dontTouch) {
+            metaPatcher.set("isTouched", true);
+          }
+          if (!dontDirty) {
+            metaPatcher.set("isDirty", true);
+          }
+          metaPatcher.set("isValidating", false);
+
+          this.updateAndNotifyFieldMeta(subField, metaPatcher.current);
         } else {
-          this.fieldSubjects.get(subField)?.next({
-            value: subFieldValue,
-            meta: DEFAULT_META,
-          });
+          this.metaSubjects.get(subField)?.next(DEFAULT_META);
         }
 
         this.valueSubjects.get(subField)?.next({
@@ -623,10 +611,7 @@ export class FormControl<TFormValues>
         shouldDirty: !dontDirty,
       });
 
-      this.updateAndNotifyField(subField, {
-        value: subFieldValue,
-        meta,
-      });
+      this.updateAndNotifyFieldMeta(subField, meta);
 
       this.valueSubjects.get(subField)?.next({
         value: subFieldValue,
@@ -651,10 +636,7 @@ export class FormControl<TFormValues>
 
       const subFieldValue = this.getFieldValue(notifiedField);
 
-      this.fieldSubjects.get(notifiedField)?.next({
-        value: subFieldValue,
-        meta: DEFAULT_META,
-      });
+      this.metaSubjects.get(notifiedField)?.next(DEFAULT_META);
       this.valueSubjects.get(notifiedField)?.next({
         value: subFieldValue,
         oldValue: get(oldValues, notifiedField),
@@ -684,9 +666,7 @@ export class FormControl<TFormValues>
   ) => {
     const newMeta = typeof updater === "function" ? updater(this.getFieldMeta(name)) : updater;
 
-    this.updateAndNotifyField(name, {
-      meta: newMeta,
-    });
+    this.updateAndNotifyFieldMeta(name, newMeta);
 
     this.syncMeta();
   };
@@ -714,15 +694,10 @@ export class FormControl<TFormValues>
 
     let isValid = true;
 
-    const updateMap = new Map<
-      DeepNames<TFormValues>,
-      FieldState<TFormValues, DeepNames<TFormValues>>
-    >();
+    const updateMap = new Map<DeepNames<TFormValues>, FieldMeta<TFormValues>>();
 
     const updateField = (name: DeepNames<TFormValues>, cause: ValidationCause) => {
-      const update = updateMap.get(name);
-      const metaPatcher = newPatcher(update?.meta || this.getFieldMeta(name));
-      const value = update?.value || this.getFieldValue(name);
+      const metaPatcher = newPatcher(updateMap.get(name) ?? this.getFieldMeta(name));
 
       metaPatcher.set("isTouched", true);
 
@@ -737,10 +712,7 @@ export class FormControl<TFormValues>
         }));
       }
 
-      updateMap.set(name, {
-        meta: metaPatcher.current,
-        value,
-      });
+      updateMap.set(name, metaPatcher.current);
     };
 
     for (const name of keys(this.validators.change)) {
@@ -755,8 +727,8 @@ export class FormControl<TFormValues>
       }
     }
 
-    for (const [name, update] of updateMap.entries()) {
-      this.updateAndNotifyField(name, update);
+    for (const [name, meta] of updateMap.entries()) {
+      this.updateAndNotifyFieldMeta(name, meta);
     }
 
     this.syncMeta();
@@ -873,26 +845,21 @@ export class FormControl<TFormValues>
     this.fieldIdRegistry.clear();
 
     for (const name of this.fieldControls.keys()) {
-      const hasFieldSubscribers = (this.fieldSubjects.get(name)?.observers.length ?? 0) > 0;
+      const hasMetaSubscribers = (this.metaSubjects.get(name)?.observers.length ?? 0) > 0;
       const hasValueSubscribers = (this.valueSubjects.get(name)?.observers.length ?? 0) > 0;
 
-      if (!hasFieldSubscribers && !hasValueSubscribers) {
+      if (!hasMetaSubscribers && !hasValueSubscribers) {
         this.fieldControls.delete(name);
       }
     }
 
-    const values = cache((name: DeepNames<TFormValues>) => this.getFieldValue(name));
-
-    for (const [name, subject] of this.fieldSubjects.entries()) {
-      subject.next({
-        value: values.get(name),
-        meta: this.getFieldMeta(name),
-      });
+    for (const [name, subject] of this.metaSubjects.entries()) {
+      subject.next(this.getFieldMeta(name));
     }
 
     for (const [name, subject] of this.valueSubjects.entries()) {
       subject.next({
-        value: values.get(name),
+        value: this.getFieldValue(name),
         oldValue: get(oldValues, name),
         form: this,
         cause: DEFAULT_CHANGE_CAUSE,

@@ -1,14 +1,19 @@
 import { createContext, Fragment, type ReactNode, useContext } from "react";
-import type { DeepNames, FormApi, FormMeta } from "../core";
-import { useField } from "./hooks/useField";
+import type { ChangeCause, DeepNames, FormApi, FormMeta } from "../core";
+import { type UseFieldProps, useField } from "./hooks/useField";
 import { useForm } from "./hooks/useForm";
 import { useFormMeta } from "./hooks/useFormMeta";
 import type { ReactFieldStrictApi } from "./types";
 
-export interface FieldProps<TFormValues, TKey extends DeepNames<TFormValues>> {
-  name: TKey;
-  children: (props: ReactFieldStrictApi<TFormValues, TKey>) => ReactNode;
-}
+export type FieldProps<TFormValues, TName extends DeepNames<TFormValues>> = Pick<
+  UseFieldProps<TFormValues, TName>,
+  "isEqual"
+> & {
+  name: TName;
+  /** Default 'user' */
+  defaultChangeCause?: ChangeCause;
+  children: (props: ReactFieldStrictApi<TFormValues, TName>) => ReactNode;
+};
 
 /**
  * Optional ergonomic helper for isolated, strongly typed forms.
@@ -40,9 +45,11 @@ export function createContexts<TFormValues>() {
   function Field<TKey extends DeepNames<TFormValues>>({
     name,
     children,
+    defaultChangeCause = "user",
+    ...restOptions
   }: FieldProps<TFormValues, TKey>) {
     const form = useFormInstance();
-    const field = useField({ name, form });
+    const field = useField({ name, form, defaultChangeCause, ...restOptions });
 
     return <Fragment>{children(field)}</Fragment>;
   }

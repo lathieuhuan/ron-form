@@ -19,7 +19,7 @@ lib/
 ├── react/                     # React bindings
 │   ├── createContexts()       — optional context shortcut for isolated, strongly typed forms (Form, Field, FormMeta, useFormInstance)
 │   ├── fieldArray()           — creates a FieldArrayControl adapter for an array field
-│   └── hooks/                 — standalone form-accepting hooks: useForm, useField, useFieldValue, useFieldArrayValue, useFormMeta
+│   └── hooks/                 — standalone form-accepting hooks: useForm, useField, useFieldMeta, useFieldValue, useFormMeta
 └── devtools/                  # Optional DevTools (separate entrypoints, tree-shaken from prod)
     ├── FormDevTools           — createFormDevTools() multi-form registry, ring buffer, filters, snapshots, actions
     ├── adapters/              — attachConsoleLogger(), attachStrictMode()

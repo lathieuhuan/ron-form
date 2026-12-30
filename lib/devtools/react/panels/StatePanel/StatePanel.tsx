@@ -121,7 +121,7 @@ export function StatePanel({
                 {filteredFields.map((field) => {
                   const errorCount = getFieldErrorCount(field);
                   const isSelected = activeField?.path === field.path;
-                  const totalSubs = field.fieldSubscriberCount + field.valueSubscriberCount;
+                  const totalSubs = field.metaSubscriberCount + field.valueSubscriberCount;
 
                   return (
                     <button
@@ -222,9 +222,7 @@ export function StatePanel({
                   </div>
 
                   <div className="rfdt-chips" style={{ marginTop: 6 }}>
-                    <span className="rfdt-pill">
-                      field subs: {activeField.fieldSubscriberCount}
-                    </span>
+                    <span className="rfdt-pill">meta subs: {activeField.metaSubscriberCount}</span>
                     <span className="rfdt-pill">
                       value subs: {activeField.valueSubscriberCount}
                     </span>

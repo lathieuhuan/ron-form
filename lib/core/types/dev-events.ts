@@ -152,7 +152,7 @@ export type DebugFieldSnapshot<TFormValues = unknown> = {
   readonly fieldId: string | null;
   readonly value: unknown;
   readonly meta: FieldMeta<TFormValues>;
-  readonly fieldSubscriberCount: number;
+  readonly metaSubscriberCount: number;
   readonly valueSubscriberCount: number;
 };
 

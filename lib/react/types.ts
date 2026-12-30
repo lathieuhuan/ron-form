@@ -1,8 +1,8 @@
 import type {
   DeepNames,
+  DeepValue,
   FieldApi,
   FieldMeta,
-  FieldState,
   FormApi,
   HandleChangeOptions,
 } from "../core";
@@ -21,10 +21,11 @@ export interface ReactFieldLooseApi<TFormValues> {
 export interface ReactFieldStrictApi<
   TFormValues,
   TName extends DeepNames<TFormValues> = DeepNames<TFormValues>,
-> extends FieldState<TFormValues, TName>,
-    FieldApi<TFormValues, TName> {
+> extends FieldApi<TFormValues, TName> {
   id: string;
   name: TName;
+  value: DeepValue<TFormValues, TName>;
+  meta: FieldMeta<TFormValues>;
   form: FormApi<TFormValues>;
 }
 

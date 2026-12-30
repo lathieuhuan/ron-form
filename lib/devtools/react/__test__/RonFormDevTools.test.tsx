@@ -162,7 +162,7 @@ describe("RonFormDevTools", () => {
       },
     });
     const tagsArray = new FieldArrayControl("tags", form);
-    const unsubSub = form.subscribeField("name", () => {});
+    const unsubSub = form.subscribeFieldMeta("name", () => {});
 
     render(<RonFormDevTools form={form} defaultOpen />);
 
@@ -190,7 +190,7 @@ describe("RonFormDevTools", () => {
     click(nameOption ?? null);
     const inspector = container.querySelector('[data-rfdt-field-inspector="true"]');
     expect(inspector?.textContent).toContain("Too short");
-    expect(inspector?.textContent).toContain("field subs: 1");
+    expect(inspector?.textContent).toContain("meta subs: 1");
 
     // Switch to Diagnostics tab
     click(findButtonByText("Diagnostics") ?? null);

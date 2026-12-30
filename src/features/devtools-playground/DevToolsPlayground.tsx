@@ -1,5 +1,5 @@
 import { RonFormError } from "@lib/core";
-import { fieldArray, useFieldArrayValue, useForm as useRawForm } from "@lib/react";
+import { fieldArray, useFieldValue, useForm as useRawForm } from "@lib/react";
 import { Button } from "@src/components/Button";
 import { Divider } from "@src/components/Divider";
 import { FormField } from "@src/components/form";
@@ -74,7 +74,7 @@ export function DevToolsPlayground() {
     timersRef.current.push(timer);
   };
 
-  const items = useFieldArrayValue({ form, name: "items" });
+  const items = useFieldValue({ form, name: "items" });
   const itemsApi = useMemo(() => fieldArray({ form, name: "items" }), [form]);
 
   const runAction = (title: string, detail: string, fn: () => void) => {

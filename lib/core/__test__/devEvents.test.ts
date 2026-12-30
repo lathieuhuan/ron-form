@@ -93,13 +93,11 @@ describe("FormDevEvent lifecycle instrumentation", () => {
       });
     });
 
-    it("emits field:notify:skipped when updateAndNotifyField short-circuits on unchanged state", () => {
+    it("emits field:notify:skipped when updateAndNotifyFieldMeta short-circuits on unchanged meta", () => {
       const form = new FormCore({ defaultValues });
       const events = collectEvents(form);
 
-      const updated = form.updateAndNotifyField("name", {
-        meta: form.getFieldMeta("name"),
-      });
+      const updated = form.updateAndNotifyFieldMeta("name", form.getFieldMeta("name"));
 
       expect(updated).toBe(false);
       expect(events).toEqual([
@@ -530,10 +528,10 @@ describe("_getDebugSnapshot", () => {
       asyncDebounceMs: 100,
     });
 
-    const unsubFieldA = form.subscribeField("name", () => {});
-    const unsubFieldB = form.subscribeField("name", () => {});
+    const unsubMetaA = form.subscribeFieldMeta("name", () => {});
+    const unsubMetaB = form.subscribeFieldMeta("name", () => {});
     const unsubValue = form.subscribeFieldValue("email", () => {});
-    const unsubPhantom = form.subscribeField("contacts.9.name", () => {});
+    const unsubPhantom = form.subscribeFieldMeta("contacts.9.name", () => {});
     unsubPhantom(); // Unsubscribed non-existent field should not pollute snapshot
 
     // Start one running async validation ("name") and one debouncing ("email")
@@ -565,7 +563,7 @@ describe("_getDebugSnapshot", () => {
       path: "name",
       fieldId: "name",
       value: "Updated",
-      fieldSubscriberCount: 2,
+      metaSubscriberCount: 2,
       valueSubscriberCount: 0,
       meta: expect.objectContaining({
         isTouched: true,
@@ -577,14 +575,14 @@ describe("_getDebugSnapshot", () => {
       path: "email",
       fieldId: "email",
       value: "updated@example.com",
-      fieldSubscriberCount: 0,
+      metaSubscriberCount: 0,
       valueSubscriberCount: 1,
     });
     expect(byPath.get("contacts.0.name")).toMatchObject({
       path: "contacts.0.name",
       fieldId: form.fieldIdOf("contacts.0.name"),
       value: "Alice",
-      fieldSubscriberCount: 0,
+      metaSubscriberCount: 0,
       valueSubscriberCount: 0,
     });
     expect(byPath.get("contacts.0.name")?.fieldId).toMatch(/^contacts\.:\d+\.name$/);
@@ -625,15 +623,15 @@ describe("_getDebugSnapshot", () => {
     expect(afterSnapshot.pendingAsync).toEqual([]);
     expect(afterSnapshot.formMeta.isValidating).toBe(false);
 
-    unsubFieldA();
-    unsubFieldB();
+    unsubMetaA();
+    unsubMetaB();
     unsubValue();
     vi.useRealTimers();
   });
 
   it("works directly on FormCore base instances", () => {
     const core = new FormCore({ defaultValues });
-    const unsub = core.subscribeField("name", () => {});
+    const unsub = core.subscribeFieldMeta("name", () => {});
 
     const snapshot = core._getDebugSnapshot();
 
@@ -642,7 +640,7 @@ describe("_getDebugSnapshot", () => {
       path: "name",
       fieldId: "name",
       value: "Jane",
-      fieldSubscriberCount: 1,
+      metaSubscriberCount: 1,
       valueSubscriberCount: 0,
     });
 
@@ -679,7 +677,7 @@ describe("zero-overhead guards without dev observers", () => {
     fieldArray.swap(0, 1);
     fieldArray.move(1, 0);
     fieldArray.remove(0);
-    form.updateAndNotifyField("name", { meta: form.getFieldMeta("name") });
+    form.updateAndNotifyFieldMeta("name", form.getFieldMeta("name"));
     form.handleSubmit();
     form.reset();
 

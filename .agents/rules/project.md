@@ -22,7 +22,7 @@ This repository contains 2 parts: the ron-form library and the web app for ron-f
 
 ### React Bindings & `createContexts`
 
-- Standalone React hooks and utilities (`useForm`, `useField`, `useFieldValue`, `useFieldArrayValue`, `useFormMeta`, `fieldArray`) are the universal layer: they take an explicit `form` instance so they work in both isolated forms and cross-form reusable components.
+- Standalone React hooks and utilities (`useForm`, `useField`, `useFieldMeta`, `useFieldValue`, `useFormMeta`, `fieldArray`) are the universal layer: they take an explicit `form` instance so they work in both isolated forms and cross-form reusable components.
 - `createContexts<TFormValues>()` is intentionally an optional, thin ergonomic shortcut for isolated, strongly typed forms.
 - Keep `createContexts` scoped to primitives built on its internal `FormContext` (`Form`, `FormMeta`, `Field`, `useFormInstance`, plus the pre-typed `useForm` alias). Do not mirror standalone hooks/helpers into `createContexts` — consumers inside a context form can pass `useFormInstance()` to standalone hooks, or skip `createContexts` altogether and pass a `useForm()` instance directly.
 

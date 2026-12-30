@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, test, vi } from "vitest";
-import { DEFAULT_META } from "../constants";
+import { DEFAULT_CHANGE_CAUSE, DEFAULT_META } from "../constants";
 import { FieldControl } from "../FieldControl";
 import { FormControl } from "../FormControl";
 import { delay } from "../utils/delay";
@@ -20,6 +20,14 @@ describe("FieldControl", () => {
 
       expect(field.form).toBe(form);
       expect(field.name).toBe("name");
+      expect(field.defaultChangeCause).toBe(DEFAULT_CHANGE_CAUSE);
+    });
+
+    it("stores a custom defaultChangeCause when provided", () => {
+      const form = new FormControl({ defaultValues });
+      const field = new FieldControl(form, "name", { defaultChangeCause: "user" });
+
+      expect(field.defaultChangeCause).toBe("user");
     });
   });
 
@@ -77,6 +85,56 @@ describe("FieldControl", () => {
         },
       ]);
     });
+
+    it("uses DEFAULT_CHANGE_CAUSE by default and allows per-call cause override", () => {
+      const subscriber = vi.fn();
+      const form = new FormControl({
+        defaultValues,
+        valueSubscribers: { name: subscriber },
+      });
+      const field = new FieldControl(form, "name");
+
+      field.handleChange("Jane");
+      expect(subscriber).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          value: "Jane",
+          cause: DEFAULT_CHANGE_CAUSE,
+        }),
+      );
+
+      field.handleChange("Janet", { cause: "user" });
+      expect(subscriber).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          value: "Janet",
+          cause: "user",
+        }),
+      );
+    });
+
+    it("uses configured defaultChangeCause and allows per-call cause override", () => {
+      const subscriber = vi.fn();
+      const form = new FormControl({
+        defaultValues,
+        valueSubscribers: { name: subscriber },
+      });
+      const field = new FieldControl(form, "name", { defaultChangeCause: "user" });
+
+      field.handleChange("Jane");
+      expect(subscriber).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          value: "Jane",
+          cause: "user",
+        }),
+      );
+
+      field.handleChange("Janet", { cause: "programmatic" });
+      expect(subscriber).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          value: "Janet",
+          cause: "programmatic",
+        }),
+      );
+    });
   });
 
   describe("handleBlur", () => {
@@ -100,10 +158,10 @@ describe("FieldControl", () => {
         });
 
         const formSubscriber = vi.fn();
-        const fieldSubscriber = vi.fn();
+        const metaSubscriber = vi.fn();
 
         form.meta.subscribe(formSubscriber);
-        form.subscribeField("name", fieldSubscriber);
+        form.subscribeFieldMeta("name", metaSubscriber);
 
         field.handleBlur();
 
@@ -117,9 +175,7 @@ describe("FieldControl", () => {
 
         expect(form.getFieldMeta("name")).toEqual(newMeta);
         expect(formSubscriber).toHaveBeenCalledOnce();
-        expect(fieldSubscriber).toHaveBeenCalledExactlyOnceWith(
-          expect.objectContaining({ meta: newMeta }),
-        );
+        expect(metaSubscriber).toHaveBeenCalledExactlyOnceWith(newMeta);
       });
 
       test("when field is not touched, it marks the field as blurred and touched, notifies field and form subscribers", () => {
@@ -133,10 +189,10 @@ describe("FieldControl", () => {
         });
 
         const formSubscriber = vi.fn();
-        const fieldSubscriber = vi.fn();
+        const metaSubscriber = vi.fn();
 
         form.meta.subscribe(formSubscriber);
-        form.subscribeField("name", fieldSubscriber);
+        form.subscribeFieldMeta("name", metaSubscriber);
 
         field.handleBlur();
 
@@ -150,9 +206,7 @@ describe("FieldControl", () => {
 
         expect(form.getFieldMeta("name")).toEqual(newMeta);
         expect(formSubscriber).toHaveBeenCalledOnce();
-        expect(fieldSubscriber).toHaveBeenCalledExactlyOnceWith(
-          expect.objectContaining({ meta: newMeta }),
-        );
+        expect(metaSubscriber).toHaveBeenCalledExactlyOnceWith(newMeta);
       });
 
       it("preserves other meta when marking as blurred and touched", async () => {
@@ -338,17 +392,17 @@ describe("FieldControl", () => {
         const form = new FormControl({ defaultValues });
         const field = new FieldControl(form, "name");
         const formSubscriber = vi.fn();
-        const fieldSubscriber = vi.fn();
+        const metaSubscriber = vi.fn();
 
         field.handleBlur();
 
         form.meta.subscribe(formSubscriber);
-        form.subscribeField("name", fieldSubscriber);
+        form.subscribeFieldMeta("name", metaSubscriber);
 
         field.handleBlur();
 
         expect(formSubscriber).not.toHaveBeenCalled();
-        expect(fieldSubscriber).not.toHaveBeenCalled();
+        expect(metaSubscriber).not.toHaveBeenCalled();
       });
 
       test("when field is already blurred and touched, no blur async validator, has blur sync validator but no errors", () => {
@@ -358,22 +412,22 @@ describe("FieldControl", () => {
         });
         const field = new FieldControl(form, "name");
         const formSubscriber = vi.fn();
-        const fieldSubscriber = vi.fn();
+        const metaSubscriber = vi.fn();
 
         field.handleBlur();
 
         form.meta.subscribe(formSubscriber);
-        form.subscribeField("name", fieldSubscriber);
+        form.subscribeFieldMeta("name", metaSubscriber);
 
         field.handleBlur();
 
         expect(formSubscriber).not.toHaveBeenCalled();
-        expect(fieldSubscriber).not.toHaveBeenCalled();
+        expect(metaSubscriber).not.toHaveBeenCalled();
       });
     });
   });
 
-  describe("store API (getSnapshot, subscribe, getValue, subscribeValue, form.getField)", () => {
+  describe("store API (getMeta, subscribeMeta, getValue, subscribeValue, form.getField)", () => {
     it("caches FieldControl instances per field on FormControl.getField", () => {
       const form = new FormControl({ defaultValues });
 
@@ -390,7 +444,7 @@ describe("FieldControl", () => {
 
       const subscribedField = form.getField("name");
       const unsubscribedField = form.getField("email");
-      const unsub = subscribedField.subscribe(() => {});
+      const unsub = subscribedField.subscribeMeta(() => {});
 
       form.reset();
 
@@ -400,27 +454,29 @@ describe("FieldControl", () => {
       unsub();
     });
 
-    it("returns a referentially stable snapshot until value or meta changes", () => {
+    it("returns a referentially stable meta until meta changes", () => {
       const form = new FormControl({ defaultValues });
       const field = form.getField("name");
 
-      const snap1 = field.getSnapshot();
-      const snap2 = field.getSnapshot();
+      const meta1 = field.getMeta();
+      const meta2 = field.getMeta();
 
-      expect(snap1).toBe(snap2);
-      expect(snap1.value).toBe("John");
-      expect(snap1.meta).toBe(DEFAULT_META);
+      expect(meta1).toBe(meta2);
+      expect(meta1).toBe(DEFAULT_META);
 
       field.handleChange("Jane");
-      const snap3 = field.getSnapshot();
+      const meta3 = field.getMeta();
 
-      expect(snap3).not.toBe(snap1);
-      expect(snap3.value).toBe("Jane");
-      expect(snap3.meta.isDirty).toBe(true);
-      expect(field.getSnapshot()).toBe(snap3);
+      expect(meta3).not.toBe(meta1);
+      expect(meta3.isDirty).toBe(true);
+      expect(field.getMeta()).toBe(meta3);
+
+      // Value-only change keeps meta reference stable
+      field.handleChange("Janet");
+      expect(field.getMeta()).toBe(meta3);
     });
 
-    it("updates snapshot when validation meta changes", () => {
+    it("updates meta when validation errors change", () => {
       const form = new FormControl({
         defaultValues,
         changeValidators: {
@@ -430,37 +486,43 @@ describe("FieldControl", () => {
       const field = form.getField("name");
 
       field.handleChange("A");
-      const errorSnap = field.getSnapshot();
-      expect(errorSnap.meta.errors.change).toHaveLength(1);
-      expect(errorSnap.meta.errors.change[0].message).toBe("Too short");
+      const errorMeta = field.getMeta();
+      expect(errorMeta.errors.change).toHaveLength(1);
+      expect(errorMeta.errors.change[0].message).toBe("Too short");
 
       field.handleChange("Alice");
-      const validSnap = field.getSnapshot();
-      expect(validSnap).not.toBe(errorSnap);
-      expect(validSnap.meta.errors.change).toEqual([]);
+      const validMeta = field.getMeta();
+      expect(validMeta).not.toBe(errorMeta);
+      expect(validMeta.errors.change).toEqual([]);
     });
 
-    it("subscribes to field state and value changes via FieldControl", () => {
+    it("subscribes to field meta and value changes independently via FieldControl", () => {
       const form = new FormControl({ defaultValues });
       const field = form.getField("name");
-      const fieldListener = vi.fn();
+      const metaListener = vi.fn();
       const valueListener = vi.fn();
 
-      const unsubField = field.subscribe(fieldListener);
+      const unsubMeta = field.subscribeMeta(metaListener);
       const unsubValue = field.subscribeValue(valueListener);
 
       expect(field.getValue()).toBe("John");
 
       field.handleBlur();
-      expect(fieldListener).toHaveBeenCalledTimes(1);
+      expect(metaListener).toHaveBeenCalledTimes(1);
       expect(valueListener).not.toHaveBeenCalled();
 
       field.handleChange("Jane");
       expect(field.getValue()).toBe("Jane");
-      expect(fieldListener).toHaveBeenCalledTimes(2);
+      expect(metaListener).toHaveBeenCalledTimes(2);
       expect(valueListener).toHaveBeenCalledTimes(1);
 
-      unsubField();
+      // Second value change with unchanged meta only notifies valueListener
+      field.handleChange("Janet");
+      expect(field.getValue()).toBe("Janet");
+      expect(metaListener).toHaveBeenCalledTimes(2);
+      expect(valueListener).toHaveBeenCalledTimes(2);
+
+      unsubMeta();
       unsubValue();
     });
   });

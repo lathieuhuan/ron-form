@@ -407,7 +407,7 @@ describe("FormControl", () => {
       expect(form.meta.get()).toEqual(DEFAULT_FORM_META);
     });
 
-    it("notifies field subscribers with reset state", () => {
+    it("notifies field meta subscribers with reset meta", () => {
       const form = new FormControl({
         defaultValues,
         changeValidators: {
@@ -416,23 +416,14 @@ describe("FormControl", () => {
       });
       const subscriber = vi.fn();
 
-      form.subscribeField("name", subscriber);
+      form.subscribeFieldMeta("name", subscriber);
       form.setFieldValue("name", "Jane");
       subscriber.mockClear();
 
       form.reset();
 
       expect(subscriber).toHaveBeenCalledOnce();
-      expect(subscriber).toHaveBeenCalledWith({
-        value: "",
-        meta: {
-          ...DEFAULT_META,
-          isBlurred: false,
-          isTouched: false,
-          isDirty: false,
-          isValidating: false,
-        },
-      });
+      expect(subscriber).toHaveBeenCalledWith(DEFAULT_META);
     });
 
     it("notifies meta subscribers with default form meta", () => {

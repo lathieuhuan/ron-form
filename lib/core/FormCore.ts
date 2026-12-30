@@ -11,7 +11,6 @@ import type {
   DeepValue,
   FieldErrors,
   FieldMeta,
-  FieldState,
   FormAsyncValidators,
   FormDebugSnapshot,
   FormDevEvent,
@@ -29,10 +28,7 @@ import { newPatcher } from "./utils/newPatcher";
 import { get } from "./utils/object";
 import { toWildCardDeepName } from "./utils/toWildCardDeepName";
 
-type FieldSubjects<TFormValues, TKey extends DeepNames<TFormValues>> = Map<
-  TKey,
-  Subject<FieldState<TFormValues, TKey>>
->;
+type MetaSubjects<TFormValues> = Map<DeepNames<TFormValues>, Subject<FieldMeta<TFormValues>>>;
 
 type TimeoutIdMapByCause = {
   [key in ValidationCause]: Map<FieldId, ReturnType<typeof setTimeout>>;
@@ -88,7 +84,7 @@ export class FormCore<TFormValues> {
   };
   runningValidatorMap = new RunningValidatorMap();
 
-  fieldSubjects: FieldSubjects<TFormValues, DeepNames<TFormValues>> = new Map();
+  metaSubjects: MetaSubjects<TFormValues> = new Map();
   _devBus: Subject<FormDevEvent> = createSubject<FormDevEvent>();
 
   constructor({
@@ -300,36 +296,29 @@ export class FormCore<TFormValues> {
   /**
    * @public
    */
-  subscribeField = <TName extends DeepNames<TFormValues>>(
+  subscribeFieldMeta = <TName extends DeepNames<TFormValues>>(
     key: TName,
-    subscriber: Observer<FieldState<TFormValues, TName>>,
+    subscriber: Observer<FieldMeta<TFormValues>>,
   ) => {
-    const subject = this.fieldSubjects.get(key) || createSubject();
+    const subject = this.metaSubjects.get(key) || createSubject();
 
-    this.fieldSubjects.set(key, subject);
+    this.metaSubjects.set(key, subject);
 
-    return (subject as Subject<FieldState<TFormValues, TName>>).subscribe(subscriber);
+    return subject.subscribe(subscriber);
   };
 
   /**
-   * If `value` is not passed AND
-   * (`meta` is not passed/undefined OR is the same as the current one),
+   * If `meta` is the same reference as the current one,
    * this method will short circuit and return `false`.
-   * Otherwise, return `true`.
+   * Otherwise, it persists `meta`, notifies `metaSubjects`, and returns `true`.
    */
-  updateAndNotifyField = <TName extends DeepNames<TFormValues>>(
+  updateAndNotifyFieldMeta = <TName extends DeepNames<TFormValues>>(
     name: TName,
-    changes: Partial<FieldState<TFormValues, TName>>,
+    meta: FieldMeta<TFormValues>,
   ): boolean => {
-    let { meta } = changes;
-    const valueChanged = "value" in changes;
-
     const currentMeta = this.getFieldMeta(name);
 
-    // Note: The meta passed in changes can already be the current one.
-    meta = meta === undefined ? currentMeta : meta;
-
-    if (!valueChanged && meta === currentMeta) {
+    if (meta === currentMeta) {
       this._emitDevEvent(() => ({
         type: "field:notify:skipped",
         path: name,
@@ -338,11 +327,6 @@ export class FormCore<TFormValues> {
       }));
       return false;
     }
-
-    // TODO write test for value === undefined/null (e.g. clear value)
-    const value = valueChanged
-      ? (changes.value as DeepValue<TFormValues, TName>)
-      : this.getFieldValue(name);
 
     const fieldId = this.fieldIdOf(name);
 
@@ -360,21 +344,16 @@ export class FormCore<TFormValues> {
       }));
     }
 
-    if (meta !== currentMeta) {
-      this._emitDevEvent(() => ({
-        type: "field:meta",
-        path: name,
-        fieldId,
-        prevMeta: currentMeta,
-        nextMeta: meta,
-        timestamp: Date.now(),
-      }));
-    }
+    this._emitDevEvent(() => ({
+      type: "field:meta",
+      path: name,
+      fieldId,
+      prevMeta: currentMeta,
+      nextMeta: meta,
+      timestamp: Date.now(),
+    }));
 
-    this.fieldSubjects.get(name)?.next({
-      value,
-      meta,
-    });
+    this.metaSubjects.get(name)?.next(meta);
 
     return true;
   };
@@ -422,7 +401,7 @@ export class FormCore<TFormValues> {
       }
     }
 
-    for (const [path, subject] of this.fieldSubjects.entries()) {
+    for (const [path, subject] of this.metaSubjects.entries()) {
       if (subject.observers.length > 0) {
         pathSet.add(path);
       }
@@ -452,7 +431,7 @@ export class FormCore<TFormValues> {
         fieldId,
         value: get(values, path),
         meta,
-        fieldSubscriberCount: this.fieldSubjects.get(path)?.observers.length ?? 0,
+        metaSubscriberCount: this.metaSubjects.get(path)?.observers.length ?? 0,
         valueSubscriberCount: getValueSubscriberCount?.(path) ?? 0,
       });
     }

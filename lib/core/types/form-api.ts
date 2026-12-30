@@ -1,6 +1,6 @@
 import type { FormCoreOptions } from "../FormCore";
 import type { DeepNames, DeepValue } from "./name-value";
-import type { FieldMeta, FieldState, FormMeta } from "./state";
+import type { FieldMeta, FormMeta } from "./state";
 import type { Updater } from "./utils";
 import type { FieldError, FieldErrors, ValidationCause } from "./validation";
 
@@ -70,9 +70,9 @@ export interface FormApi<TFormValues> {
 
   getFieldErrorMap<TField extends DeepNames<TFormValues>>(field: TField): FieldErrors<TField>;
 
-  subscribeField<TField extends DeepNames<TFormValues>>(
+  subscribeFieldMeta<TField extends DeepNames<TFormValues>>(
     key: TField,
-    subscriber: (field: FieldState<TFormValues, TField>) => void,
+    subscriber: (meta: FieldMeta<TFormValues>) => void,
   ): () => void;
 
   subscribeFieldValue<TField extends DeepNames<TFormValues>>(

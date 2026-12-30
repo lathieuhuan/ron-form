@@ -82,9 +82,7 @@ describe("FormCore", () => {
         isValidating: false,
       };
 
-      form.updateAndNotifyField("email", {
-        meta,
-      });
+      form.updateAndNotifyFieldMeta("email", meta);
 
       expect(form.getFieldMeta("email")).toEqual(meta);
     });
@@ -103,20 +101,18 @@ describe("FormCore", () => {
         },
       });
 
-      form.updateAndNotifyField("email", {
-        meta: {
-          ...form.getFieldMeta("email"),
-          errors: {
-            ...DEFAULT_META.errors,
-            change: [
-              {
-                path: "email",
-                type: "change",
-                message: "Invalid email",
-                meta: {},
-              },
-            ],
-          },
+      form.updateAndNotifyFieldMeta("email", {
+        ...form.getFieldMeta("email"),
+        errors: {
+          ...DEFAULT_META.errors,
+          change: [
+            {
+              path: "email",
+              type: "change",
+              message: "Invalid email",
+              meta: {},
+            },
+          ],
         },
       });
 
@@ -155,7 +151,7 @@ describe("FormCore", () => {
         },
       };
 
-      form.updateAndNotifyField("email", { meta: storedMeta });
+      form.updateAndNotifyFieldMeta("email", storedMeta);
 
       expect(form.getFieldMeta("email")).toBe(storedMeta);
       expect(form.getFieldMeta("email")).toBe(storedMeta);
@@ -170,21 +166,19 @@ describe("FormCore", () => {
         meta: {},
       };
 
-      form.updateAndNotifyField("email", {
-        meta: {
-          ...DEFAULT_META,
-          errors: {
-            ...DEFAULT_META.errors,
-            change: [
-              {
-                path: "name",
-                type: "change",
-                message: "Stale path error",
-                meta: {},
-              },
-            ],
-            blur: [matchingBlurError],
-          },
+      form.updateAndNotifyFieldMeta("email", {
+        ...DEFAULT_META,
+        errors: {
+          ...DEFAULT_META.errors,
+          change: [
+            {
+              path: "name",
+              type: "change",
+              message: "Stale path error",
+              meta: {},
+            },
+          ],
+          blur: [matchingBlurError],
         },
       });
 
@@ -203,102 +197,65 @@ describe("FormCore", () => {
     });
   });
 
-  describe("subscribeField", () => {
-    it("notifies subscribers when field state changes", () => {
+  describe("subscribeFieldMeta", () => {
+    it("notifies subscribers when field meta changes", () => {
       const form = new FormCore({ defaultValues });
       const subscriber = vi.fn();
 
-      form.subscribeField("name", subscriber);
+      form.subscribeFieldMeta("name", subscriber);
 
-      const meta = form.getFieldMeta("name");
+      const meta = { ...DEFAULT_META, isTouched: true };
 
-      form.fieldSubjects.get("name")?.next({
-        value: "Jane",
-        meta,
-      });
+      form.metaSubjects.get("name")?.next(meta);
 
       expect(subscriber).toHaveBeenCalledOnce();
-      expect(subscriber).toHaveBeenCalledWith({
-        value: "Jane",
-        meta,
-      });
+      expect(subscriber).toHaveBeenCalledWith(meta);
     });
 
     it("stops notifying after unsubscribe", () => {
       const form = new FormCore({ defaultValues });
       const subscriber = vi.fn();
 
-      const unsubscribe = form.subscribeField("name", subscriber);
+      const unsubscribe = form.subscribeFieldMeta("name", subscriber);
       unsubscribe();
 
-      const meta = form.getFieldMeta("name");
+      const meta = { ...DEFAULT_META, isTouched: true };
 
-      form.fieldSubjects.get("name")?.next({
-        value: "Jane",
-        meta,
-      });
+      form.metaSubjects.get("name")?.next(meta);
 
       expect(subscriber).not.toHaveBeenCalled();
     });
   });
 
-  describe("updateAndNotifyField", () => {
-    it("short circuits if value and meta are not passed/undefined", () => {
+  describe("updateAndNotifyFieldMeta", () => {
+    it("short circuits if meta is the same reference as current meta", () => {
       const form = new FormCore({ defaultValues });
       const subscriber = vi.fn();
-      form.subscribeField("name", subscriber);
-
-      expect(form.updateAndNotifyField("name", {})).toBe(false);
-      expect(subscriber).not.toHaveBeenCalled();
-
-      expect(
-        form.updateAndNotifyField("name", {
-          meta: undefined,
-        }),
-      ).toBe(false);
-      expect(subscriber).not.toHaveBeenCalled();
+      form.subscribeFieldMeta("name", subscriber);
 
       const meta = form.getFieldMeta("name");
 
-      expect(form.updateAndNotifyField("name", { meta })).toBe(false);
+      expect(form.updateAndNotifyFieldMeta("name", meta)).toBe(false);
       expect(subscriber).not.toHaveBeenCalled();
     });
 
-    it("merges partial state with current field value, meta, and errors", () => {
+    it("persists and notifies meta subscribers on change", () => {
       const form = new FormCore({ defaultValues });
       const subscriber = vi.fn();
-
-      form.subscribeField("name", subscriber);
-      expect(
-        form.updateAndNotifyField("name", {
-          meta: {
-            ...DEFAULT_META,
-            isBlurred: false,
-            isTouched: true,
-            isDirty: false,
-            isValidating: false,
-          },
-        }),
-      ).toBe(true);
-
-      expect(subscriber).toHaveBeenCalledOnce();
-      expect(subscriber).toHaveBeenCalledWith({
-        value: "John",
-        meta: {
-          ...DEFAULT_META,
-          isBlurred: false,
-          isTouched: true,
-          isDirty: false,
-          isValidating: false,
-        },
-      });
-      expect(form.getFieldMeta("name")).toEqual({
+      const nextMeta = {
         ...DEFAULT_META,
         isBlurred: false,
         isTouched: true,
         isDirty: false,
         isValidating: false,
-      });
+      };
+
+      form.subscribeFieldMeta("name", subscriber);
+      expect(form.updateAndNotifyFieldMeta("name", nextMeta)).toBe(true);
+
+      expect(subscriber).toHaveBeenCalledOnce();
+      expect(subscriber).toHaveBeenCalledWith(nextMeta);
+      expect(form.getFieldMeta("name")).toBe(nextMeta);
     });
 
     it("persists error changes to field meta", () => {
@@ -318,11 +275,9 @@ describe("FormCore", () => {
       };
 
       expect(
-        form.updateAndNotifyField("name", {
-          meta: {
-            ...form.getFieldMeta("name"),
-            errors,
-          },
+        form.updateAndNotifyFieldMeta("name", {
+          ...form.getFieldMeta("name"),
+          errors,
         }),
       ).toBe(true);
 
@@ -335,18 +290,16 @@ describe("FormCore", () => {
 
       form.meta.subscribe(metaSubscriber);
       expect(
-        form.updateAndNotifyField("name", {
-          meta: {
-            ...DEFAULT_META,
-            isBlurred: false,
-            isTouched: true,
-            isDirty: true,
-            isValidating: false,
-          },
+        form.updateAndNotifyFieldMeta("name", {
+          ...DEFAULT_META,
+          isBlurred: false,
+          isTouched: true,
+          isDirty: true,
+          isValidating: false,
         }),
       ).toBe(true);
 
-      expect(metaSubscriber).not.toHaveBeenCalledOnce();
+      expect(metaSubscriber).not.toHaveBeenCalled();
     });
   });
 

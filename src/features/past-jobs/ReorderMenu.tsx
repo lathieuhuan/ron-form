@@ -1,4 +1,4 @@
-import { useFieldArrayValue } from "@lib/react";
+import { useFieldValue } from "@lib/react";
 import { cn } from "@src/utils";
 import { GripVerticalIcon } from "lucide-react";
 import { useState } from "react";
@@ -14,7 +14,7 @@ export function ReorderMenu({ onMove }: ReorderMenuProps) {
   const [dragIndex, setDragIndex] = useState<number>(-1);
   const [dropIndex, setDropIndex] = useState<number>(-1);
 
-  const pastJobs = useFieldArrayValue({
+  const pastJobs = useFieldValue({
     form,
     name: "pastJobs",
   });

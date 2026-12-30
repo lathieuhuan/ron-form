@@ -1,4 +1,4 @@
-import type { DeepNames, DeepValue } from "./name-value";
+import type { DeepNames } from "./name-value";
 import type { FieldErrors } from "./validation";
 
 interface BaseMeta {
@@ -13,11 +13,6 @@ interface BaseMeta {
 
 export interface FieldMeta<TFormValues> extends BaseMeta {
   errors: FieldErrors<DeepNames<TFormValues>>;
-}
-
-export interface FieldState<TFormValues, TKey extends DeepNames<TFormValues>> {
-  value: DeepValue<TFormValues, TKey>;
-  meta: FieldMeta<TFormValues>;
 }
 
 export interface FormMeta extends BaseMeta {

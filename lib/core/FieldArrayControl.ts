@@ -124,14 +124,14 @@ export class FieldArrayControl<
     }
 
     for (const name of notifiedNames) {
-      const value = form.getFieldValue(name);
+      // Array mutations (insert/remove/move/swap) remap affected index paths to
+      // different FieldIds (or removed items -> DEFAULT_META) without mutating
+      // individual fieldMetaMap entries, so path-keyed meta subscribers must be
+      // notified with the meta now resolved at each path.
+      form.metaSubjects.get(name)?.next(form.getFieldMeta(name));
 
-      form.fieldSubjects.get(name)?.next({
-        value,
-        meta: form.getFieldMeta(name),
-      });
       form.valueSubjects.get(name)?.next({
-        value,
+        value: form.getFieldValue(name),
         oldValue: get(oldValues, name),
         form,
         cause,
@@ -151,10 +151,7 @@ export class FieldArrayControl<
       shouldDirty: true,
     });
 
-    form.updateAndNotifyField(this.name, {
-      value: newValue as DeepValue<TFormValues, TName>,
-      meta,
-    });
+    form.updateAndNotifyFieldMeta(this.name, meta);
 
     form.valueSubjects.get(this.name)?.next({
       value: newValue as DeepValue<TFormValues, TName>,
@@ -282,7 +279,7 @@ export class FieldArrayControl<
       collectFieldPaths(newValue[index], prefix, [prefix]).forEach((path) => fields.add(path));
 
       for (const subscribedField of [
-        ...this.form.fieldSubjects.keys(),
+        ...this.form.metaSubjects.keys(),
         ...this.form.valueSubjects.keys(),
       ]) {
         if (subscribedField === prefix || String(subscribedField).startsWith(`${prefix}.`)) {

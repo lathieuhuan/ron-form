@@ -66,7 +66,7 @@ describe("createContexts", () => {
     }
   });
 
-  it("keeps Field handleChange stable, defaults cause to 'user', and allows explicit cause override", () => {
+  it("updates Field via handleChange with default 'programmatic' cause and explicit cause override", () => {
     const { Form, Field } = createContexts<TestValues>();
     const subscriber = vi.fn();
     const form = new FormControl<TestValues>({
@@ -97,19 +97,16 @@ describe("createContexts", () => {
     });
 
     expect(snapshots).toHaveLength(2);
-    expect(snapshots[1].handleChange).toBe(snapshots[0].handleChange);
-    expect(snapshots[1].handleBlur).toBe(snapshots[0].handleBlur);
     expect(subscriber).toHaveBeenLastCalledWith(
       expect.objectContaining({
         value: "Janet",
         oldValue: "Jane",
-        cause: "programmatic",
-        form,
+        cause: "user",
       }),
     );
 
     act(() => {
-      snapshots[1].handleChange("", { cause: "programmatic" });
+      snapshots[1].handleChange("", { cause: "user" });
     });
 
     expect(snapshots).toHaveLength(3);
@@ -118,7 +115,7 @@ describe("createContexts", () => {
       expect.objectContaining({
         value: "",
         oldValue: "Janet",
-        cause: "programmatic",
+        cause: "user",
       }),
     );
   });

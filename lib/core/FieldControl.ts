@@ -1,43 +1,32 @@
+import { DEFAULT_CHANGE_CAUSE } from "./constants";
 import type { FormControl } from "./FormControl";
-import type { DeepNames, DeepValue, FieldState, ValueChangeData } from "./types";
+import type { ChangeCause, DeepNames, DeepValue, FieldMeta, ValueChangeData } from "./types";
 import type { FieldApi, HandleChangeOptions } from "./types/field-api";
 import type { Observer } from "./utils/createSubject";
+
+export type FieldControlOptions = {
+  defaultChangeCause?: ChangeCause;
+};
 
 export class FieldControl<TFormValues, TName extends DeepNames<TFormValues>>
   implements FieldApi<TFormValues, TName>
 {
-  form: FormControl<TFormValues>;
-  name: TName;
+  defaultChangeCause: ChangeCause;
 
-  private snapshot: FieldState<TFormValues, TName> | null = null;
-
-  constructor(form: FormControl<TFormValues>, name: TName) {
-    this.form = form;
-    this.name = name;
+  constructor(
+    public form: FormControl<TFormValues>,
+    public name: TName,
+    options?: FieldControlOptions,
+  ) {
+    this.defaultChangeCause = options?.defaultChangeCause ?? DEFAULT_CHANGE_CAUSE;
   }
 
-  getSnapshot = (): FieldState<TFormValues, TName> => {
-    const value = this.form.getFieldValue(this.name);
-    const meta = this.form.getFieldMeta(this.name);
-
-    if (
-      this.snapshot !== null &&
-      Object.is(this.snapshot.value, value) &&
-      Object.is(this.snapshot.meta, meta)
-    ) {
-      return this.snapshot;
-    }
-
-    this.snapshot = {
-      value,
-      meta,
-    };
-
-    return this.snapshot;
+  getMeta = (): FieldMeta<TFormValues> => {
+    return this.form.getFieldMeta(this.name);
   };
 
-  subscribe = (subscriber: Observer<FieldState<TFormValues, TName>>): (() => void) => {
-    return this.form.subscribeField(this.name, subscriber);
+  subscribeMeta = (subscriber: Observer<FieldMeta<TFormValues>>): (() => void) => {
+    return this.form.subscribeFieldMeta(this.name, subscriber);
   };
 
   getValue = (): DeepValue<TFormValues, TName> => {
@@ -50,7 +39,7 @@ export class FieldControl<TFormValues, TName extends DeepNames<TFormValues>>
 
   handleChange = (value: DeepValue<TFormValues, TName>, options?: HandleChangeOptions) => {
     this.form.setFieldValue(this.name, value, {
-      cause: options?.cause,
+      cause: options?.cause ?? this.defaultChangeCause,
     });
   };
 

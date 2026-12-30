@@ -55,7 +55,7 @@ export function ValidatorsSubsPanel({ debugSnapshot, onInspectField }: Validator
       return debugSnapshot.fields;
     }
     return debugSnapshot.fields.filter(
-      (field) => field.fieldSubscriberCount > 0 || field.valueSubscriberCount > 0,
+      (field) => field.metaSubscriberCount > 0 || field.valueSubscriberCount > 0,
     );
   }, [debugSnapshot.fields, showAllFields]);
 
@@ -168,14 +168,14 @@ export function ValidatorsSubsPanel({ debugSnapshot, onInspectField }: Validator
           </div>
 
           {subscribedFields.length === 0 ? (
-            <div className="rfdt-muted">No active field or value subscriptions</div>
+            <div className="rfdt-muted">No active meta or value subscriptions</div>
           ) : (
             <table className="rfdt-table">
               <thead>
                 <tr>
                   <th>Path</th>
                   <th>FieldId</th>
-                  <th>Field Subs</th>
+                  <th>Meta Subs</th>
                   <th>Value Subs</th>
                 </tr>
               </thead>
@@ -192,7 +192,7 @@ export function ValidatorsSubsPanel({ debugSnapshot, onInspectField }: Validator
                       </button>
                     </td>
                     <td className="rfdt-mono rfdt-muted">{field.fieldId ?? "null"}</td>
-                    <td className="rfdt-mono">{field.fieldSubscriberCount}</td>
+                    <td className="rfdt-mono">{field.metaSubscriberCount}</td>
                     <td className="rfdt-mono">{field.valueSubscriberCount}</td>
                   </tr>
                 ))}
