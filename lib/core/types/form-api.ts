@@ -70,10 +70,6 @@ export interface FormApi<TFormValues> {
 
   getFieldErrorMap<TField extends DeepNames<TFormValues>>(field: TField): FieldErrors<TField>;
 
-  getFieldState<TField extends DeepNames<TFormValues>>(
-    field: TField,
-  ): FieldState<TFormValues, TField>;
-
   subscribeField<TField extends DeepNames<TFormValues>>(
     key: TField,
     subscriber: (field: FieldState<TFormValues, TField>) => void,

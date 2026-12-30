@@ -23,7 +23,7 @@ export class Patcher<T extends object> {
     return this.current !== this.obj;
   }
 
-  set(key: keyof T, updater: Updater<T[keyof T]>): boolean {
+  set<K extends keyof T>(key: K, updater: Updater<T[K]>): boolean {
     const value = isUpdateFn(updater) ? updater(this.current[key]) : updater;
     const { success, result } = update(this.current, key, value);
 

@@ -720,31 +720,27 @@ export class FormControl<TFormValues>
     >();
 
     const updateField = (name: DeepNames<TFormValues>, cause: ValidationCause) => {
-      const update = updateMap.get(name) || this.getFieldState(name);
+      const update = updateMap.get(name);
+      const metaPatcher = new Patcher(update?.meta || this.getFieldMeta(name));
+      const value = update?.value || this.getFieldValue(name);
 
-      if (!update.meta.isTouched) {
-        update.meta = {
-          ...update.meta,
-          isTouched: true,
-        };
-      }
+      metaPatcher.set("isTouched", true);
 
-      const validationSpec = this.validationSpec(cause, name);
-      const errors = this._runSyncValidator(validationSpec);
+      const errors = this._runSyncValidator(this.validationSpec(cause, name));
 
       if (errors.length > 0) {
         isValid = false;
 
-        update.meta = {
-          ...update.meta,
-          errors: {
-            ...update.meta.errors,
-            [cause]: errors,
-          },
-        };
+        metaPatcher.set("errors", (prev) => ({
+          ...prev,
+          [cause]: errors,
+        }));
       }
 
-      updateMap.set(name, update);
+      updateMap.set(name, {
+        meta: metaPatcher.value,
+        value,
+      });
     };
 
     for (const name of keys(this.validators.change)) {
@@ -776,7 +772,7 @@ export class FormControl<TFormValues>
         }
 
         if (this.isFieldError(name)) {
-          // call `getFieldMeta` so we can fix mismatched error paths
+          // call `getFieldMeta` so that we can fix mismatched error paths
           errors[name] = this.getFieldMeta(name).errors;
         }
       }

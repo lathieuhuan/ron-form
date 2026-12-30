@@ -1,31 +1,27 @@
-import {
-  createContext,
-  type ReactElement,
-  type ReactNode,
-  useContext,
-  useSyncExternalStore,
-} from "react";
+import { createContext, Fragment, type ReactNode, useContext } from "react";
 import type { DeepNames, FormApi, FormMeta } from "../core";
-import { FormControl } from "../core";
-import { useForm } from "./hooks";
 import { useField } from "./hooks/useField";
+import { useForm } from "./hooks/useForm";
+import { useFormMeta } from "./hooks/useFormMeta";
 import type { ReactFieldStrictApi } from "./types";
-
-export interface UseFormFieldProps<TFormValues, TKey extends DeepNames<TFormValues>> {
-  name: TKey;
-  form: FormApi<TFormValues>;
-}
 
 export interface FieldProps<TFormValues, TKey extends DeepNames<TFormValues>> {
   name: TKey;
-  children?: (props: ReactFieldStrictApi<TFormValues, TKey>) => ReactElement;
+  children: (props: ReactFieldStrictApi<TFormValues, TKey>) => ReactNode;
 }
 
+/**
+ * Optional ergonomic helper for isolated, strongly typed forms.
+ */
 export function createContexts<TFormValues>() {
-  const FormContext = createContext<FormApi<TFormValues>>(new FormControl<TFormValues>());
+  const FormContext = createContext<FormApi<TFormValues> | null>(null);
 
-  function useFormInstance() {
-    return useContext(FormContext);
+  function useFormInstance(): FormApi<TFormValues> {
+    const form = useContext(FormContext);
+    if (form == null) {
+      throw new Error("Form components and hooks must be used within <Form>.");
+    }
+    return form;
   }
 
   function Form(props: { form: FormApi<TFormValues>; children?: ReactNode }) {
@@ -33,37 +29,22 @@ export function createContexts<TFormValues>() {
   }
 
   function FormMeta(props: {
-    children: (meta: FormMeta, form: FormApi<TFormValues>) => ReactElement;
+    children: (meta: FormMeta, form: FormApi<TFormValues>) => ReactNode;
   }) {
-    const form = useContext(FormContext);
-    const meta = useSyncExternalStore(form.meta.subscribe, form.meta.get, form.meta.get);
+    const form = useFormInstance();
+    const meta = useFormMeta(form);
 
-    return props.children(meta, form);
+    return <Fragment>{props.children(meta, form)}</Fragment>;
   }
 
   function Field<TKey extends DeepNames<TFormValues>>({
     name,
     children,
   }: FieldProps<TFormValues, TKey>) {
-    const form = useContext(FormContext);
+    const form = useFormInstance();
     const field = useField({ name, form });
 
-    if (children == null) {
-      return null;
-    }
-
-    // console.log(`render Field "${name}"`);
-
-    const handleChange: typeof field.handleChange = (value, options) => {
-      field.handleChange(value, {
-        cause: options?.cause || "user",
-      });
-    };
-
-    return children({
-      ...field,
-      handleChange,
-    });
+    return <Fragment>{children(field)}</Fragment>;
   }
 
   return {

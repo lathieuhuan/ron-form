@@ -300,18 +300,6 @@ export class FormCore<TFormValues> {
   /**
    * @public
    */
-  getFieldState = <TName extends DeepNames<TFormValues>>(
-    name: TName,
-  ): FieldState<TFormValues, TName> => {
-    return {
-      value: this.getFieldValue(name),
-      meta: this.getFieldMeta(name),
-    };
-  };
-
-  /**
-   * @public
-   */
   subscribeField = <TName extends DeepNames<TFormValues>>(
     key: TName,
     subscriber: Observer<FieldState<TFormValues, TName>>,
