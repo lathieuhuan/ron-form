@@ -15,6 +15,7 @@ export interface ReactFieldLooseApi<TFormValues> {
   meta: FieldMeta<TFormValues>;
   form: FormApi<TFormValues>;
   handleChange(value: any, options?: HandleChangeOptions): void;
+  handleTouch(): void;
   handleBlur(): void;
 }
 

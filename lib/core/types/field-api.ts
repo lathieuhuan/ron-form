@@ -9,5 +9,6 @@ export type HandleChangeOptions = {
 
 export interface FieldApi<TFormValues, TName extends DeepNames<TFormValues>> {
   handleChange(value: DeepValue<TFormValues, TName>, options?: HandleChangeOptions): void;
+  handleTouch(): void;
   handleBlur(): void;
 }

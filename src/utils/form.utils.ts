@@ -53,6 +53,7 @@ type InputBindingProps<T> = {
   id: string;
   value: T;
   "aria-invalid": boolean;
+  onFocus: () => void;
   onChange: (value: T) => void;
   onBlur: () => void;
 };
@@ -77,6 +78,9 @@ export function selectInputFieldProps<TValues, TKey extends DeepNames<TValues>>(
     id: field.id,
     value,
     "aria-invalid": fieldProps.error != null,
+    onFocus: () => {
+      field.handleTouch();
+    },
     onBlur: () => {
       field.handleBlur();
     },
@@ -120,16 +124,7 @@ export function selectSelectFieldProps<TValues, TKey extends DeepNames<TValues>>
     "aria-invalid": fieldProps.error != null,
     onOpenChange: (open: boolean) => {
       if (open) {
-        field.form.setFieldMeta(field.name, (meta) => {
-          if (!meta.isTouched) {
-            return {
-              ...meta,
-              isTouched: true,
-            };
-          }
-
-          return meta;
-        });
+        field.handleTouch();
       } else {
         field.handleBlur();
       }

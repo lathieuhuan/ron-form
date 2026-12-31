@@ -3,6 +3,7 @@ import type { FormControl } from "./FormControl";
 import type { ChangeCause, DeepNames, DeepValue, FieldMeta, ValueChangeData } from "./types";
 import type { FieldApi, HandleChangeOptions } from "./types/field-api";
 import type { Observer } from "./utils/createSubject";
+import { update } from "./utils/object";
 
 export type FieldControlOptions = {
   defaultChangeCause?: ChangeCause;
@@ -67,5 +68,14 @@ export class FieldControl<TFormValues, TName extends DeepNames<TFormValues>>
     }
 
     form.scheduleAsyncValidation(validationSpec);
+  };
+
+  handleTouch = () => {
+    const { name, form } = this;
+    const { result } = update(form.getFieldMeta(name), "isTouched", true);
+
+    if (form.updateAndNotifyFieldMeta(name, result)) {
+      form.syncMeta();
+    }
   };
 }

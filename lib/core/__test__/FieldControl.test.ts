@@ -427,6 +427,118 @@ describe("FieldControl", () => {
     });
   });
 
+  describe("handleTouch", () => {
+    it("marks an untouched field as touched and notifies field and form subscribers", () => {
+      const fieldName = "name";
+      const form = new FormControl({ defaultValues });
+      const field = new FieldControl(form, fieldName);
+      const formSubscriber = vi.fn();
+      const metaSubscriber = vi.fn();
+
+      form.meta.subscribe(formSubscriber);
+      form.subscribeFieldMeta(fieldName, metaSubscriber);
+
+      field.handleTouch();
+
+      const expectedMeta = {
+        ...DEFAULT_META,
+        isBlurred: false,
+        isTouched: true,
+        isDirty: false,
+        isValidating: false,
+      };
+
+      expect(form.getFieldMeta(fieldName)).toEqual(expectedMeta);
+      expect(form.meta.get().isTouched).toBe(true);
+      expect(formSubscriber).toHaveBeenCalledOnce();
+      expect(metaSubscriber).toHaveBeenCalledExactlyOnceWith(expectedMeta);
+    });
+
+    it("marks nested fields as touched", () => {
+      const nestedField = "profile.age";
+      const form = new FormControl({ defaultValues });
+      const field = new FieldControl(form, nestedField);
+
+      field.handleTouch();
+
+      expect(form.getFieldMeta(nestedField).isTouched).toBe(true);
+      expect(form.meta.get().isTouched).toBe(true);
+    });
+
+    it("preserves other meta when marking as touched", () => {
+      const fieldName = "name";
+      const form = new FormControl({ defaultValues });
+      const field = new FieldControl(form, fieldName);
+
+      form.setFieldMeta(fieldName, {
+        ...DEFAULT_META,
+        isBlurred: true,
+        isTouched: false,
+        isDirty: true,
+        isValidating: true,
+      });
+
+      const prevErrors = form.getFieldMeta(fieldName).errors;
+
+      field.handleTouch();
+
+      const nextMeta = form.getFieldMeta(fieldName);
+
+      expect(nextMeta).toEqual({
+        ...DEFAULT_META,
+        isBlurred: true,
+        isTouched: true,
+        isDirty: true,
+        isValidating: true,
+      });
+      expect(nextMeta.errors).toBe(prevErrors);
+    });
+
+    it("does not run validators or notify value subscribers", () => {
+      const fieldName = "name";
+      const changeValidator = vi.fn(() => "Change error");
+      const blurValidator = vi.fn(() => "Blur error");
+      const changeAsyncValidator = vi.fn(async () => "Change async error");
+      const blurAsyncValidator = vi.fn(async () => "Blur async error");
+      const valueSubscriber = vi.fn();
+      const form = new FormControl({
+        defaultValues,
+        changeValidators: { [fieldName]: changeValidator },
+        blurValidators: { [fieldName]: blurValidator },
+        changeAsyncValidators: { [fieldName]: changeAsyncValidator },
+        blurAsyncValidators: { [fieldName]: blurAsyncValidator },
+        valueSubscribers: { [fieldName]: valueSubscriber },
+      });
+      const field = new FieldControl(form, fieldName);
+
+      field.handleTouch();
+
+      expect(changeValidator).not.toHaveBeenCalled();
+      expect(blurValidator).not.toHaveBeenCalled();
+      expect(changeAsyncValidator).not.toHaveBeenCalled();
+      expect(blurAsyncValidator).not.toHaveBeenCalled();
+      expect(valueSubscriber).not.toHaveBeenCalled();
+    });
+
+    it("does not notify field or form subscribers when field is already touched", () => {
+      const fieldName = "name";
+      const form = new FormControl({ defaultValues });
+      const field = new FieldControl(form, fieldName);
+      const formSubscriber = vi.fn();
+      const metaSubscriber = vi.fn();
+
+      field.handleTouch();
+
+      form.meta.subscribe(formSubscriber);
+      form.subscribeFieldMeta(fieldName, metaSubscriber);
+
+      field.handleTouch();
+
+      expect(formSubscriber).not.toHaveBeenCalled();
+      expect(metaSubscriber).not.toHaveBeenCalled();
+    });
+  });
+
   describe("store API (getMeta, subscribeMeta, getValue, subscribeValue, form.getField)", () => {
     it("caches FieldControl instances per field on FormControl.getField", () => {
       const form = new FormControl({ defaultValues });

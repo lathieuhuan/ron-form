@@ -99,6 +99,43 @@ describe("useField and useFieldValue", () => {
     expect(snapshots[3].meta.errors).toBe(snapshots[2].meta.errors);
   });
 
+  it("updates touched state via handleTouch and skips re-renders when already touched", () => {
+    const form = new FormControl<TestValues>({
+      defaultValues: { firstName: "Jane", lastName: "Doe" },
+    });
+
+    const snapshots: Array<ReactFieldStrictApi<TestValues, "firstName">> = [];
+
+    function Harness() {
+      const field = useField({ name: "firstName", form });
+      snapshots.push(field);
+      return <div>{field.value}</div>;
+    }
+
+    render(<Harness />);
+
+    expect(snapshots).toHaveLength(1);
+    expect(snapshots[0].meta.isTouched).toBe(false);
+
+    act(() => {
+      snapshots[0].handleTouch();
+    });
+
+    expect(snapshots).toHaveLength(2);
+    expect(snapshots[1].meta.isTouched).toBe(true);
+    expect(snapshots[1].meta.isBlurred).toBe(false);
+    expect(snapshots[1].meta.isDirty).toBe(false);
+    expect(snapshots[1].value).toBe("Jane");
+    expect(form.meta.get().isTouched).toBe(true);
+
+    // Calling handleTouch again does not re-render
+    act(() => {
+      snapshots[1].handleTouch();
+    });
+
+    expect(snapshots).toHaveLength(2);
+  });
+
   it("synchronously switches state and handlers with zero stale renders when name or form changes", () => {
     const formA = new FormControl<TestValues>({
       defaultValues: { firstName: "Alice", lastName: "Smith" },

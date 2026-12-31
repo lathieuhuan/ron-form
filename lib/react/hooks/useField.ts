@@ -11,7 +11,7 @@ export type UseFieldProps<TFormValues, TName extends DeepNames<TFormValues>> = {
   isEqual?: ValueEqualityFn<DeepValue<TFormValues, TName>>;
 };
 
-/** `handleChange` & `handleBlur` are not stable references */
+/** `handleChange`, `handleBlur`, & `handleTouch` are not stable references */
 export function useField<TFormValues, TName extends DeepNames<TFormValues>>({
   name,
   form,
@@ -37,5 +37,6 @@ export function useField<TFormValues, TName extends DeepNames<TFormValues>>({
     form,
     handleChange: field.handleChange,
     handleBlur: field.handleBlur,
+    handleTouch: field.handleTouch,
   };
 }
