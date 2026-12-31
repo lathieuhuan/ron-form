@@ -1,4 +1,3 @@
-import type { FieldId } from "./field-api";
 import type { ChangeCause } from "./form-api";
 import type { DeepItemValue, DeepNames } from "./name-value";
 
@@ -24,8 +23,8 @@ export interface FieldArrayApi<
   getItemId(index: number, defaultId: string): NonNullable<string>;
   getItemId(index: number, defaultId?: string): string | null;
 
-  /** @returns the stable list of item IDs for the array field. */
-  getItemIds(): readonly FieldId[];
+  /** @returns the stable list of item IDs (`:<id>`) for the array field. */
+  getItemIds(): readonly string[];
 
   insert(value: TItemValue, index?: number, options?: ArrayUpdateOptions): TItemValue[] | null;
 

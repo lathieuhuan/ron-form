@@ -1,5 +1,6 @@
 import type { FormCoreOptions } from "../FormCore";
 import type { FieldArrayApi, FieldArrayOptions } from "./array-api";
+import type { FieldApi } from "./field-api";
 import type { DeepNames, DeepValue } from "./name-value";
 import type { FieldMeta, FormMeta } from "./state";
 import type { Updater } from "./utils";
@@ -63,6 +64,13 @@ export interface FormApi<TFormValues> {
   readonly values: TFormValues;
   readonly meta: FormMetaApi;
 
+  getField<TField extends DeepNames<TFormValues>>(name: TField): FieldApi<TFormValues, TField>;
+
+  getFieldArray<TField extends DeepNames<TFormValues>>(
+    field: TField,
+    options?: FieldArrayOptions,
+  ): FieldArrayApi<TFormValues, TField>;
+
   getFieldValue<TField extends DeepNames<TFormValues>>(
     field: TField,
   ): DeepValue<TFormValues, TField>;
@@ -70,11 +78,6 @@ export interface FormApi<TFormValues> {
   getFieldMeta<TField extends DeepNames<TFormValues>>(field: TField): FieldMeta<TFormValues>;
 
   getFieldErrorMap<TField extends DeepNames<TFormValues>>(field: TField): FieldErrors<TField>;
-
-  getFieldArray<TField extends DeepNames<TFormValues>>(
-    field: TField,
-    options?: FieldArrayOptions,
-  ): FieldArrayApi<TFormValues, TField>;
 
   subscribeFieldMeta<TField extends DeepNames<TFormValues>>(
     key: TField,

@@ -22,28 +22,46 @@ export class FieldControl<TFormValues, TName extends DeepNames<TFormValues>>
     this.defaultChangeCause = options?.defaultChangeCause ?? DEFAULT_CHANGE_CAUSE;
   }
 
+  /**
+   * @public
+   */
   getMeta = (): FieldMeta<TFormValues> => {
     return this.form.getFieldMeta(this.name);
   };
 
+  /**
+   * @public
+   */
   subscribeMeta = (subscriber: Observer<FieldMeta<TFormValues>>): (() => void) => {
     return this.form.subscribeFieldMeta(this.name, subscriber);
   };
 
+  /**
+   * @public
+   */
   getValue = (): DeepValue<TFormValues, TName> => {
     return this.form.getFieldValue(this.name);
   };
 
+  /**
+   * @public
+   */
   subscribeValue = (subscriber: Observer<ValueChangeData<TFormValues, TName>>): (() => void) => {
     return this.form.subscribeFieldValue(this.name, subscriber);
   };
 
+  /**
+   * @public
+   */
   handleChange = (value: DeepValue<TFormValues, TName>, options?: HandleChangeOptions) => {
     this.form.setFieldValue(this.name, value, {
       cause: options?.cause ?? this.defaultChangeCause,
     });
   };
 
+  /**
+   * @public
+   */
   handleBlur = () => {
     const { name, form } = this;
 
@@ -70,6 +88,9 @@ export class FieldControl<TFormValues, TName extends DeepNames<TFormValues>>
     form.scheduleAsyncValidation(validationSpec);
   };
 
+  /**
+   * @public
+   */
   handleTouch = () => {
     const { name, form } = this;
     const { result } = update(form.getFieldMeta(name), "isTouched", true);

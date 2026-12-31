@@ -39,7 +39,7 @@ The library ships with `"sideEffects": false` and separate entrypoints so DevToo
 ## Field Arrays & Subscriptions
 
 - Access array operations via `form.getFieldArray(name, options?)` (uncached `FieldArrayControl`) or `useFieldArray({ form, name })` in React.
-- `getItemId(index, defaultId?)` and `getItemIds()` expose stable `FieldId`s backed by `FieldIdentityRegistry` for React `key`s and memoized list props (`getItemIds()` returns a stable frozen `readonly FieldId[]` reference until the array structurally changes).
+- `getItemId(index, defaultId?)` and `getItemIds()` expose stable `:<id>` item IDs backed by `FieldIdentityRegistry` for React `key`s and memoized list props (`getItemIds()` returns a stable frozen `readonly string[]` reference until the array structurally changes).
 - **`useFieldValue({ form, name })` on an array field** re-renders only on structural array changes (`insert`, `remove`, `move`, `swap`, whole-array/ancestor `setFieldValue`, and `reset`) — **not** on individual item or nested item-field updates (e.g. `items.0` or `items.0.name`) and not on array meta-only updates. Pair `useFieldValue` with `form.getFieldArray(name)` when rendering list containers that shouldn't re-render on item edits or array meta changes.
 
 ## Validation

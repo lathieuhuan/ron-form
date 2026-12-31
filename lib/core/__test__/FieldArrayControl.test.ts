@@ -1132,7 +1132,7 @@ describe("FieldArrayControl", () => {
   });
 
   describe("getItemId & getItemIds", () => {
-    it("returns stable FieldIds across insert, swap, move, and remove", () => {
+    it("returns stable item IDs (`:<id>`) across insert, swap, move, and remove", () => {
       const form = new FormControl({
         defaultValues: { ...defaultValues, tags: ["a", "b", "c"] },
       });
@@ -1141,9 +1141,12 @@ describe("FieldArrayControl", () => {
 
       const [idA, idB, idC] = getItemIds();
 
-      expect(idA).toBe(form.fieldIdOf("tags.0"));
-      expect(idB).toBe(form.fieldIdOf("tags.1"));
-      expect(idC).toBe(form.fieldIdOf("tags.2"));
+      expect(idA).toMatch(/^:\d+$/);
+      expect(idB).toMatch(/^:\d+$/);
+      expect(idC).toMatch(/^:\d+$/);
+      expect(form.fieldIdOf("tags.0")).toBe(`tags.${idA}`);
+      expect(form.fieldIdOf("tags.1")).toBe(`tags.${idB}`);
+      expect(form.fieldIdOf("tags.2")).toBe(`tags.${idC}`);
       expect(getItemId(0)).toBe(idA);
       expect(getItemId(1)).toBe(idB);
       expect(getItemId(2)).toBe(idC);
@@ -1220,6 +1223,21 @@ describe("FieldArrayControl", () => {
       expect(resetIds).toHaveLength(2);
       expect(resetIds[0]).not.toBe(initialIds[0]);
       expect(resetIds[0]).not.toBe(replacedIds[0]);
+    });
+
+    it("does not skip item ids when populating an initially empty array via setFieldValue", () => {
+      const form = new FormControl({
+        defaultValues: { ...defaultValues, tags: [] as string[] },
+      });
+      const fieldArray = new FieldArrayControl("tags", form);
+
+      expect(fieldArray.getItemIds()).toEqual([]);
+
+      form.setFieldValue("tags", ["a", "b"], { dontValidate: true });
+      expect(fieldArray.getItemIds()).toEqual([":1", ":2"]);
+
+      form.setFieldValue("tags", ["x", "y", "z"], { dontValidate: true });
+      expect(fieldArray.getItemIds()).toEqual([":3", ":4", ":5"]);
     });
 
     it("preserves nested array item ids when parent items are reordered", () => {

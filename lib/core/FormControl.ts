@@ -103,6 +103,9 @@ export class FormControl<TFormValues>
     }
   }
 
+  /**
+   * @public
+   */
   getField = <TField extends DeepNames<TFormValues>>(
     name: TField,
   ): FieldControl<TFormValues, TField> => {
@@ -528,13 +531,7 @@ export class FormControl<TFormValues>
 
     const oldFieldValue = get(oldValues, name);
     const replacesArray = Array.isArray(oldFieldValue) || Array.isArray(value);
-    const arrayId = replacesArray
-      ? this.fieldIdRegistry.prepareArray(
-          name,
-          this._values,
-          Array.isArray(oldFieldValue) ? oldFieldValue.length : 0,
-        )
-      : null;
+    const arrayId = replacesArray ? this.fieldIdRegistry.toFieldId(name, this._values) : null;
 
     const removedItemIds =
       arrayId != null

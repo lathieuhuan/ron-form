@@ -4,7 +4,7 @@ import { get } from "./utils/object";
 
 const ITEM_PREFIX = ":";
 
-export const EMPTY_FIELD_IDS: readonly FieldId[] = Object.freeze([]);
+export const EMPTY_ITEM_IDS: readonly string[] = Object.freeze([]);
 
 function isIndex(value: string): boolean {
   return /^\d+$/.test(value);
@@ -18,18 +18,12 @@ function formatItemSegment(itemId: number): string {
   return `${ITEM_PREFIX}${itemId}`;
 }
 
-function parseItemId(segment: string): number | null {
+function isValidItemSegment(segment: string): boolean {
   if (!isItemSegment(segment)) {
-    return null;
+    return false;
   }
 
-  const rawId = segment.slice(ITEM_PREFIX.length);
-
-  if (!isIndex(rawId)) {
-    return null;
-  }
-
-  return Number(rawId);
+  return isIndex(segment.slice(ITEM_PREFIX.length));
 }
 
 function joinSegment(prefix: FieldId, segment: string): FieldId {
@@ -54,12 +48,11 @@ function assertValidFieldPathSegments(path: string, segments: string[]): void {
 }
 
 export class FieldIdentityRegistry<TFormValues> {
-  private arrayItemIds = new Map<FieldId, number[]>();
-  private arrayItemFieldIds = new Map<FieldId, readonly FieldId[]>();
+  private arrayItemIds = new Map<FieldId, readonly string[]>();
   private itemId = 1;
 
-  private nextItemId(): number {
-    return this.itemId++;
+  private nextItemId(): string {
+    return formatItemSegment(this.itemId++);
   }
 
   assertValidFieldPath(path: DeepNames<TFormValues>): void {
@@ -84,7 +77,7 @@ export class FieldIdentityRegistry<TFormValues> {
 
         const itemIds = this.ensureItemIds(fieldId, current.length);
 
-        fieldId = joinSegment(fieldId, formatItemSegment(itemIds[index]));
+        fieldId = joinSegment(fieldId, itemIds[index]);
         current = current[index];
         continue;
       }
@@ -121,9 +114,7 @@ export class FieldIdentityRegistry<TFormValues> {
         continue;
       }
 
-      const itemId = parseItemId(segment);
-
-      if (itemId == null) {
+      if (!isValidItemSegment(segment)) {
         throw new RonFormError(
           "INTERNAL_INVARIANT",
           `Malformed FieldId "${fieldId}": invalid item segment "${segment}".`,
@@ -142,7 +133,7 @@ export class FieldIdentityRegistry<TFormValues> {
       }
 
       const itemIds = this.arrayItemIds.get(stableId);
-      const index = itemIds?.indexOf(itemId) ?? -1;
+      const index = itemIds?.indexOf(segment) ?? -1;
 
       if (index < 0 || index >= current.length) {
         return null;
@@ -186,20 +177,20 @@ export class FieldIdentityRegistry<TFormValues> {
   }
 
   insert(arrayId: FieldId, index: number): FieldId {
-    const itemIds = this.arrayItemIds.get(arrayId) ?? [];
+    const existing = this.arrayItemIds.get(arrayId) ?? EMPTY_ITEM_IDS;
     const itemId = this.nextItemId();
+    const nextItemIds = [...existing];
 
-    itemIds.splice(index, 0, itemId);
-    this.arrayItemIds.set(arrayId, itemIds);
-    this.arrayItemFieldIds.delete(arrayId);
+    nextItemIds.splice(index, 0, itemId);
+    this.arrayItemIds.set(arrayId, Object.freeze(nextItemIds));
 
     return this.itemFieldId(arrayId, itemId);
   }
 
   remove(arrayId: FieldId, index: number): FieldId {
-    const itemIds = this.arrayItemIds.get(arrayId);
+    const existing = this.arrayItemIds.get(arrayId);
 
-    if (itemIds == null) {
+    if (existing == null) {
       throw new RonFormError(
         "INTERNAL_INVARIANT",
         `Cannot remove item from unprepared array "${arrayId}".`,
@@ -213,33 +204,37 @@ export class FieldIdentityRegistry<TFormValues> {
       );
     }
 
-    if (!Number.isInteger(index) || index < 0 || index >= itemIds.length) {
+    if (!Number.isInteger(index) || index < 0 || index >= existing.length) {
       throw new RonFormError(
         "INTERNAL_INVARIANT",
-        `Cannot remove index ${index} from array "${arrayId}" of length ${itemIds.length}.`,
+        `Cannot remove index ${index} from array "${arrayId}" of length ${existing.length}.`,
         {
           context: {
             operation: "remove",
             arrayId,
-            details: `Index ${index} out of bounds for length ${itemIds.length}`,
+            details: `Index ${index} out of bounds for length ${existing.length}`,
           },
         },
       );
     }
 
-    const [itemId] = itemIds.splice(index, 1);
-    const removedItemKey = this.itemFieldId(arrayId, itemId);
+    const removedItemId = existing[index];
+    const nextItemIds =
+      existing.length === 1
+        ? EMPTY_ITEM_IDS
+        : Object.freeze([...existing.slice(0, index), ...existing.slice(index + 1)]);
+    const removedItemKey = this.itemFieldId(arrayId, removedItemId);
 
-    this.arrayItemFieldIds.delete(arrayId);
+    this.arrayItemIds.set(arrayId, nextItemIds);
     this.removeArrayDescendants(removedItemKey);
 
     return removedItemKey;
   }
 
   move(arrayId: FieldId, fromIndex: number, toIndex: number): void {
-    const itemIds = this.arrayItemIds.get(arrayId);
+    const existing = this.arrayItemIds.get(arrayId);
 
-    if (itemIds == null) {
+    if (existing == null) {
       throw new RonFormError(
         "INTERNAL_INVARIANT",
         `Cannot move item in unprepared array "${arrayId}".`,
@@ -256,19 +251,19 @@ export class FieldIdentityRegistry<TFormValues> {
     if (
       !Number.isInteger(fromIndex) ||
       fromIndex < 0 ||
-      fromIndex >= itemIds.length ||
+      fromIndex >= existing.length ||
       !Number.isInteger(toIndex) ||
       toIndex < 0 ||
-      toIndex >= itemIds.length
+      toIndex >= existing.length
     ) {
       throw new RonFormError(
         "INTERNAL_INVARIANT",
-        `Cannot move item from ${fromIndex} to ${toIndex} in array "${arrayId}" of length ${itemIds.length}.`,
+        `Cannot move item from ${fromIndex} to ${toIndex} in array "${arrayId}" of length ${existing.length}.`,
         {
           context: {
             operation: "move",
             arrayId,
-            details: `Indices (${fromIndex}, ${toIndex}) out of bounds for length ${itemIds.length}`,
+            details: `Indices (${fromIndex}, ${toIndex}) out of bounds for length ${existing.length}`,
           },
         },
       );
@@ -278,15 +273,16 @@ export class FieldIdentityRegistry<TFormValues> {
       return;
     }
 
-    const [itemId] = itemIds.splice(fromIndex, 1);
-    itemIds.splice(toIndex, 0, itemId);
-    this.arrayItemFieldIds.delete(arrayId);
+    const nextItemIds = [...existing];
+    const [itemId] = nextItemIds.splice(fromIndex, 1);
+    nextItemIds.splice(toIndex, 0, itemId);
+    this.arrayItemIds.set(arrayId, Object.freeze(nextItemIds));
   }
 
   swap(arrayId: FieldId, indexA: number, indexB: number): void {
-    const itemIds = this.arrayItemIds.get(arrayId);
+    const existing = this.arrayItemIds.get(arrayId);
 
-    if (itemIds == null) {
+    if (existing == null) {
       throw new RonFormError(
         "INTERNAL_INVARIANT",
         `Cannot swap items in unprepared array "${arrayId}".`,
@@ -303,19 +299,19 @@ export class FieldIdentityRegistry<TFormValues> {
     if (
       !Number.isInteger(indexA) ||
       indexA < 0 ||
-      indexA >= itemIds.length ||
+      indexA >= existing.length ||
       !Number.isInteger(indexB) ||
       indexB < 0 ||
-      indexB >= itemIds.length
+      indexB >= existing.length
     ) {
       throw new RonFormError(
         "INTERNAL_INVARIANT",
-        `Cannot swap indices (${indexA}, ${indexB}) in array "${arrayId}" of length ${itemIds.length}.`,
+        `Cannot swap indices (${indexA}, ${indexB}) in array "${arrayId}" of length ${existing.length}.`,
         {
           context: {
             operation: "swap",
             arrayId,
-            details: `Indices (${indexA}, ${indexB}) out of bounds for length ${itemIds.length}`,
+            details: `Indices (${indexA}, ${indexB}) out of bounds for length ${existing.length}`,
           },
         },
       );
@@ -325,23 +321,23 @@ export class FieldIdentityRegistry<TFormValues> {
       return;
     }
 
-    [itemIds[indexA], itemIds[indexB]] = [itemIds[indexB], itemIds[indexA]];
-    this.arrayItemFieldIds.delete(arrayId);
+    const nextItemIds = [...existing];
+    [nextItemIds[indexA], nextItemIds[indexB]] = [nextItemIds[indexB], nextItemIds[indexA]];
+    this.arrayItemIds.set(arrayId, Object.freeze(nextItemIds));
   }
 
   replace(arrayId: FieldId, length: number): FieldId[] {
-    const oldItemIds = this.arrayItemIds.get(arrayId) ?? [];
+    const oldItemIds = this.arrayItemIds.get(arrayId) ?? EMPTY_ITEM_IDS;
     const removedItemIds = oldItemIds.map((itemId) => this.itemFieldId(arrayId, itemId));
 
     for (const removedItemId of removedItemIds) {
       this.removeArrayDescendants(removedItemId);
     }
 
-    this.arrayItemIds.set(
-      arrayId,
-      Array.from({ length }, () => this.nextItemId()),
-    );
-    this.arrayItemFieldIds.delete(arrayId);
+    const nextItemIds =
+      length <= 0 ? EMPTY_ITEM_IDS : Object.freeze(Array.from({ length }, () => this.nextItemId()));
+
+    this.arrayItemIds.set(arrayId, nextItemIds);
 
     return removedItemIds;
   }
@@ -360,58 +356,37 @@ export class FieldIdentityRegistry<TFormValues> {
 
   clear(): void {
     this.arrayItemIds.clear();
-    this.arrayItemFieldIds.clear();
   }
 
   /** Ensure item ids of the array are created up to the given length. */
-  ensureItemIds(arrayKey: FieldId, length: number): number[] {
+  ensureItemIds(arrayKey: FieldId, length: number): readonly string[] {
     const existing = this.arrayItemIds.get(arrayKey);
-    const itemIds = existing ?? [];
-    let changed = existing === undefined;
 
-    while (itemIds.length < length) {
-      itemIds.push(this.nextItemId());
-      changed = true;
+    if (existing != null && existing.length >= length) {
+      return existing;
     }
 
-    if (changed) {
-      this.arrayItemIds.set(arrayKey, itemIds);
-      this.arrayItemFieldIds.delete(arrayKey);
+    const nextItemIds = existing ? [...existing] : [];
+
+    while (nextItemIds.length < length) {
+      nextItemIds.push(this.nextItemId());
     }
 
-    return itemIds;
+    const frozen = nextItemIds.length === 0 ? EMPTY_ITEM_IDS : Object.freeze(nextItemIds);
+
+    this.arrayItemIds.set(arrayKey, frozen);
+
+    return frozen;
   }
 
-  ensureItemFieldIds(arrayKey: FieldId, length: number): readonly FieldId[] {
-    if (length <= 0) {
-      return EMPTY_FIELD_IDS;
-    }
-
-    const itemIds = this.ensureItemIds(arrayKey, length);
-    const cached = this.arrayItemFieldIds.get(arrayKey);
-
-    if (cached != null && cached.length === length) {
-      return cached;
-    }
-
-    const fieldIds = Object.freeze(
-      itemIds.slice(0, length).map((itemId) => this.itemFieldId(arrayKey, itemId)),
-    );
-
-    this.arrayItemFieldIds.set(arrayKey, fieldIds);
-
-    return fieldIds;
-  }
-
-  itemFieldId(arrayId: FieldId, itemId: number): FieldId {
-    return joinSegment(arrayId, formatItemSegment(itemId));
+  private itemFieldId(arrayId: FieldId, itemId: string): FieldId {
+    return joinSegment(arrayId, itemId);
   }
 
   private removeArrayDescendants(itemKey: FieldId): void {
     for (const key of this.arrayItemIds.keys()) {
       if (this.isSameOrDescendant(key, itemKey)) {
         this.arrayItemIds.delete(key);
-        this.arrayItemFieldIds.delete(key);
       }
     }
   }

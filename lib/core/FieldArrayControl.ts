@@ -1,5 +1,5 @@
 import { DEFAULT_CHANGE_CAUSE } from "./constants";
-import { EMPTY_FIELD_IDS } from "./FieldIdentityRegistry";
+import { EMPTY_ITEM_IDS } from "./FieldIdentityRegistry";
 import type { FormControl } from "./FormControl";
 import type {
   AnyObject,
@@ -107,13 +107,13 @@ export class FieldArrayControl<
 
     const itemIds = fieldIdRegistry.ensureItemIds(arrayId, value.length);
 
-    return fieldIdRegistry.itemFieldId(arrayId, itemIds[index]);
+    return itemIds[index];
   }) as FieldArrayApi<TFormValues, TName, TItemValue>["getItemId"];
 
   /**
    * @public
    */
-  getItemIds = (): readonly FieldId[] => {
+  getItemIds = (): readonly string[] => {
     const { fieldIdRegistry, _values } = this.form;
 
     fieldIdRegistry.assertValidFieldPath(this.name);
@@ -121,16 +121,20 @@ export class FieldArrayControl<
     const value = this.getValue();
 
     if (!this.isArrayValue(value) || value.length === 0) {
-      return EMPTY_FIELD_IDS;
+      return EMPTY_ITEM_IDS;
     }
 
     const arrayId = fieldIdRegistry.toFieldId(this.name, _values);
 
     if (arrayId == null) {
-      return EMPTY_FIELD_IDS;
+      return EMPTY_ITEM_IDS;
     }
 
-    return fieldIdRegistry.ensureItemFieldIds(arrayId, value.length);
+    const itemIds = fieldIdRegistry.ensureItemIds(arrayId, value.length);
+
+    return itemIds.length === value.length
+      ? itemIds
+      : Object.freeze(itemIds.slice(0, value.length));
   };
 
   update = (
