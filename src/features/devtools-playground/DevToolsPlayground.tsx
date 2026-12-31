@@ -1,5 +1,5 @@
 import { RonFormError } from "@lib/core";
-import { fieldArray, useFieldValue, useForm as useRawForm } from "@lib/react";
+import { useFieldArray, useForm as useRawForm } from "@lib/react";
 import { Button } from "@src/components/Button";
 import { Divider } from "@src/components/Divider";
 import { FormField } from "@src/components/form";
@@ -7,7 +7,7 @@ import { Input } from "@src/components/Input";
 import { useRegisterDevToolsForm } from "@src/lib/devtools";
 import { renderInputField } from "@src/utils/form.utils";
 import { TrashIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Field, Form, playgroundFormOptions, secondaryNotesFormOptions, useForm } from "./context";
 
 type ActionStatus =
@@ -74,8 +74,7 @@ export function DevToolsPlayground() {
     timersRef.current.push(timer);
   };
 
-  const items = useFieldValue({ form, name: "items" });
-  const itemsApi = useMemo(() => fieldArray({ form, name: "items" }), [form]);
+  const items = useFieldArray({ name: "items", form });
 
   const runAction = (title: string, detail: string, fn: () => void) => {
     try {
@@ -116,12 +115,9 @@ export function DevToolsPlayground() {
   const handleArrayTargetNotArray = () => {
     runAction(
       "ARRAY_TARGET_NOT_ARRAY",
-      'Called fieldArray("username").insert(...) where "username" is a string, not an array.',
+      'Called form.getFieldArray("username").insert(...) where "username" is a string, not an array.',
       () => {
-        const wrongArrayApi = fieldArray({
-          form: form as never,
-          name: "username" as never,
-        });
+        const wrongArrayApi = form.getFieldArray("username");
         wrongArrayApi.insert("oops" as never);
       },
     );
@@ -132,7 +128,7 @@ export function DevToolsPlayground() {
       "ARRAY_INDEX_OUT_OF_BOUNDS",
       "Called items.remove(99) on an out-of-bounds index. Check Diagnostics tab.",
       () => {
-        itemsApi.remove(99);
+        items.remove(99);
       },
     );
   };
@@ -176,11 +172,11 @@ export function DevToolsPlayground() {
       'Ensured item 0 exists, started async validation on "items.0.title", then removed index 0 after 120ms to emit discardedReason="field-removed".',
       () => {
         if (form.getFieldValue("items").length === 0) {
-          itemsApi.insert({ id: `item-${nextIdRef.current++}`, title: "Temporary item" });
+          items.insert({ id: `item-${nextIdRef.current++}`, title: "Temporary item" });
         }
         void form.validateAsync("items.0.title", "blur");
         schedule(() => {
-          itemsApi.remove(0);
+          items.remove(0);
         }, 120);
       },
     );
@@ -238,13 +234,13 @@ export function DevToolsPlayground() {
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="font-semibold">Items ({items.length})</span>
+              <span className="font-semibold">Items ({items.value.length})</span>
               <div className="flex gap-2">
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() =>
-                    itemsApi.insert({
+                    items.insert({
                       id: `item-${nextIdRef.current++}`,
                       title: `Item ${nextIdRef.current - 1}`,
                     })
@@ -262,7 +258,7 @@ export function DevToolsPlayground() {
             </div>
 
             <div className="space-y-2">
-              {items.map((item, index) => (
+              {items.value.map((item, index) => (
                 <div key={item.id} className="flex items-end gap-2 rounded-md bg-black/15 p-2.5">
                   <div className="grow">
                     <Field name={`items.${index}.title`}>
@@ -273,7 +269,7 @@ export function DevToolsPlayground() {
                       ))}
                     </Field>
                   </div>
-                  <Button variant="destructive" size="icon" onClick={() => itemsApi.remove(index)}>
+                  <Button variant="destructive" size="icon" onClick={() => items.remove(index)}>
                     <TrashIcon />
                   </Button>
                 </div>

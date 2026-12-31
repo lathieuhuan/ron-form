@@ -1,5 +1,7 @@
 export type AnyObject = Record<PropertyKey, unknown>;
 
+export type Except<T, K extends keyof T> = Pick<T, Exclude<keyof T, K>>;
+
 export type Noop = () => void;
 
 export type Writable<T> = {

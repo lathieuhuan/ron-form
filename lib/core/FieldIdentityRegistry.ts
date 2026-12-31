@@ -1,16 +1,10 @@
 import { RonFormError } from "./RonFormError";
-import type { AnyObject, DeepNames } from "./types";
-
+import type { AnyObject, DeepNames, FieldId } from "./types";
 import { get } from "./utils/object";
 
 const ITEM_PREFIX = ":";
 
-/**
- * Dot-separated field identity path.
- * Property segments use their key name; array item segments use `:<id>` (e.g. `contacts.:1.name`).
- * Property keys starting with `:` are not supported.
- */
-export type FieldId = string;
+export const EMPTY_FIELD_IDS: readonly FieldId[] = Object.freeze([]);
 
 function isIndex(value: string): boolean {
   return /^\d+$/.test(value);
@@ -61,6 +55,7 @@ function assertValidFieldPathSegments(path: string, segments: string[]): void {
 
 export class FieldIdentityRegistry<TFormValues> {
   private arrayItemIds = new Map<FieldId, number[]>();
+  private arrayItemFieldIds = new Map<FieldId, readonly FieldId[]>();
   private itemId = 1;
 
   private nextItemId(): number {
@@ -196,6 +191,7 @@ export class FieldIdentityRegistry<TFormValues> {
 
     itemIds.splice(index, 0, itemId);
     this.arrayItemIds.set(arrayId, itemIds);
+    this.arrayItemFieldIds.delete(arrayId);
 
     return this.itemFieldId(arrayId, itemId);
   }
@@ -234,6 +230,7 @@ export class FieldIdentityRegistry<TFormValues> {
     const [itemId] = itemIds.splice(index, 1);
     const removedItemKey = this.itemFieldId(arrayId, itemId);
 
+    this.arrayItemFieldIds.delete(arrayId);
     this.removeArrayDescendants(removedItemKey);
 
     return removedItemKey;
@@ -277,8 +274,13 @@ export class FieldIdentityRegistry<TFormValues> {
       );
     }
 
+    if (fromIndex === toIndex) {
+      return;
+    }
+
     const [itemId] = itemIds.splice(fromIndex, 1);
     itemIds.splice(toIndex, 0, itemId);
+    this.arrayItemFieldIds.delete(arrayId);
   }
 
   swap(arrayId: FieldId, indexA: number, indexB: number): void {
@@ -319,7 +321,12 @@ export class FieldIdentityRegistry<TFormValues> {
       );
     }
 
+    if (indexA === indexB) {
+      return;
+    }
+
     [itemIds[indexA], itemIds[indexB]] = [itemIds[indexB], itemIds[indexA]];
+    this.arrayItemFieldIds.delete(arrayId);
   }
 
   replace(arrayId: FieldId, length: number): FieldId[] {
@@ -334,6 +341,7 @@ export class FieldIdentityRegistry<TFormValues> {
       arrayId,
       Array.from({ length }, () => this.nextItemId()),
     );
+    this.arrayItemFieldIds.delete(arrayId);
 
     return removedItemIds;
   }
@@ -352,22 +360,50 @@ export class FieldIdentityRegistry<TFormValues> {
 
   clear(): void {
     this.arrayItemIds.clear();
+    this.arrayItemFieldIds.clear();
   }
 
   /** Ensure item ids of the array are created up to the given length. */
-  private ensureItemIds(arrayKey: FieldId, length: number): number[] {
-    const itemIds = this.arrayItemIds.get(arrayKey) ?? [];
+  ensureItemIds(arrayKey: FieldId, length: number): number[] {
+    const existing = this.arrayItemIds.get(arrayKey);
+    const itemIds = existing ?? [];
+    let changed = existing === undefined;
 
     while (itemIds.length < length) {
       itemIds.push(this.nextItemId());
+      changed = true;
     }
 
-    this.arrayItemIds.set(arrayKey, itemIds);
+    if (changed) {
+      this.arrayItemIds.set(arrayKey, itemIds);
+      this.arrayItemFieldIds.delete(arrayKey);
+    }
 
     return itemIds;
   }
 
-  private itemFieldId(arrayId: FieldId, itemId: number): FieldId {
+  ensureItemFieldIds(arrayKey: FieldId, length: number): readonly FieldId[] {
+    if (length <= 0) {
+      return EMPTY_FIELD_IDS;
+    }
+
+    const itemIds = this.ensureItemIds(arrayKey, length);
+    const cached = this.arrayItemFieldIds.get(arrayKey);
+
+    if (cached != null && cached.length === length) {
+      return cached;
+    }
+
+    const fieldIds = Object.freeze(
+      itemIds.slice(0, length).map((itemId) => this.itemFieldId(arrayKey, itemId)),
+    );
+
+    this.arrayItemFieldIds.set(arrayKey, fieldIds);
+
+    return fieldIds;
+  }
+
+  itemFieldId(arrayId: FieldId, itemId: number): FieldId {
     return joinSegment(arrayId, formatItemSegment(itemId));
   }
 
@@ -375,6 +411,7 @@ export class FieldIdentityRegistry<TFormValues> {
     for (const key of this.arrayItemIds.keys()) {
       if (this.isSameOrDescendant(key, itemKey)) {
         this.arrayItemIds.delete(key);
+        this.arrayItemFieldIds.delete(key);
       }
     }
   }

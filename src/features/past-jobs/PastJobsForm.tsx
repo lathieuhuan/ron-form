@@ -1,7 +1,6 @@
-import { fieldArray } from "@lib/react";
 import { RenderIndicator } from "@src/components/RenderIndicator";
 import { selectFieldProps } from "@src/utils/form.utils";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Field, useForm, useFormOptions } from "./context";
 import { Layout } from "./Layout";
 import { PastJobs } from "./PastJobs";
@@ -12,15 +11,10 @@ export function PastJobsForm() {
   const form = useForm(useFormOptions);
   const [reordering, setReordering] = useState(false);
 
-  const pastJobsApi = useMemo(() => {
-    return fieldArray({
-      name: "pastJobs",
-      form,
-    });
-  }, [form]);
+  const pastJobs = form.getFieldArray("pastJobs");
 
   const handleMoveJob = (fromIndex: number, toIndex: number) => {
-    pastJobsApi.move(fromIndex, toIndex);
+    pastJobs.move(fromIndex, toIndex);
   };
 
   return (

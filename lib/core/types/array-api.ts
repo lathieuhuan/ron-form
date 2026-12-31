@@ -1,5 +1,6 @@
+import type { FieldId } from "./field-api";
 import type { ChangeCause } from "./form-api";
-import type { DeepNames, DeepValue } from "./name-value";
+import type { DeepItemValue, DeepNames } from "./name-value";
 
 // FOR EXTERNAL USE, do NOT define internal-only APIs in here
 
@@ -9,12 +10,22 @@ export type ArrayUpdateOptions = {
   cause?: ChangeCause;
 };
 
+export type FieldArrayOptions = {
+  defaultChangeCause?: ChangeCause;
+};
+
 export interface FieldArrayApi<
   TFormValues,
   TField extends DeepNames<TFormValues>,
-  TItemValue = DeepValue<TFormValues, TField> extends Array<infer TItem> ? TItem : never,
+  TItemValue = DeepItemValue<TFormValues, TField>,
 > {
-  value: TItemValue[];
+  getValue(): TItemValue[];
+
+  getItemId(index: number, defaultId: string): NonNullable<string>;
+  getItemId(index: number, defaultId?: string): string | null;
+
+  /** @returns the stable list of item IDs for the array field. */
+  getItemIds(): readonly FieldId[];
 
   insert(value: TItemValue, index?: number, options?: ArrayUpdateOptions): TItemValue[] | null;
 

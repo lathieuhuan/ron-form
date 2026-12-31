@@ -1,21 +1,22 @@
 import { DEFAULT_CHANGE_CAUSE } from "./constants";
-import type { FieldId } from "./FieldIdentityRegistry";
+import { EMPTY_FIELD_IDS } from "./FieldIdentityRegistry";
 import type { FormControl } from "./FormControl";
 import type {
   AnyObject,
   ArrayOperation,
   ArrayUpdateOptions,
+  ChangeCause,
   DeepItemValue,
   DeepNames,
   DeepValue,
   FieldArrayApi,
+  FieldArrayOptions,
+  FieldId,
   FormFieldArrayEvent,
 } from "./types";
 import { clone } from "./utils/clone";
 import { collectFieldPaths } from "./utils/collectFieldPaths";
 import { get, set } from "./utils/object";
-
-// TOCHECK
 
 type ArrayIdentityMutation<TItemValue> =
   | { type: "insert"; index: number; value: TItemValue }
@@ -23,22 +24,22 @@ type ArrayIdentityMutation<TItemValue> =
   | { type: "move"; fromIndex: number; toIndex: number }
   | { type: "swap"; indexA: number; indexB: number };
 
+export type FieldArrayControlOptions = FieldArrayOptions;
+
 export class FieldArrayControl<
   TFormValues,
   TName extends DeepNames<TFormValues>,
   TItemValue = DeepItemValue<TFormValues, TName>,
 > implements FieldArrayApi<TFormValues, TName, TItemValue>
 {
-  name: TName;
-  form: FormControl<TFormValues>;
+  defaultChangeCause: ChangeCause;
 
-  get value() {
-    return this.form.getFieldValue(this.name) as TItemValue[];
-  }
-
-  constructor(field: TName, form: FormControl<TFormValues>) {
-    this.name = field;
-    this.form = form;
+  constructor(
+    public name: TName,
+    public form: FormControl<TFormValues>,
+    options?: FieldArrayControlOptions,
+  ) {
+    this.defaultChangeCause = options?.defaultChangeCause ?? DEFAULT_CHANGE_CAUSE;
   }
 
   isArrayValue = (value: unknown): value is TItemValue[] => {
@@ -75,6 +76,62 @@ export class FieldArrayControl<
   get resolvedValue(): TItemValue[] | null {
     return this.resolveArrayValue("read");
   }
+
+  getValue() {
+    return this.form.getFieldValue(this.name) as TItemValue[];
+  }
+
+  /**
+   * @public
+   */
+  getItemId = ((index: number, defaultId?: string): string | null => {
+    const { fieldIdRegistry, _values } = this.form;
+
+    fieldIdRegistry.assertValidFieldPath(this.name);
+
+    const value = this.getValue();
+
+    if (!this.isArrayValue(value)) {
+      return defaultId ?? null;
+    }
+
+    if (!Number.isInteger(index) || index < 0 || index >= value.length) {
+      return defaultId ?? null;
+    }
+
+    const arrayId = fieldIdRegistry.toFieldId(this.name, _values);
+
+    if (arrayId == null) {
+      return defaultId ?? null;
+    }
+
+    const itemIds = fieldIdRegistry.ensureItemIds(arrayId, value.length);
+
+    return fieldIdRegistry.itemFieldId(arrayId, itemIds[index]);
+  }) as FieldArrayApi<TFormValues, TName, TItemValue>["getItemId"];
+
+  /**
+   * @public
+   */
+  getItemIds = (): readonly FieldId[] => {
+    const { fieldIdRegistry, _values } = this.form;
+
+    fieldIdRegistry.assertValidFieldPath(this.name);
+
+    const value = this.getValue();
+
+    if (!this.isArrayValue(value) || value.length === 0) {
+      return EMPTY_FIELD_IDS;
+    }
+
+    const arrayId = fieldIdRegistry.toFieldId(this.name, _values);
+
+    if (arrayId == null) {
+      return EMPTY_FIELD_IDS;
+    }
+
+    return fieldIdRegistry.ensureItemFieldIds(arrayId, value.length);
+  };
 
   update = (
     newValue: TItemValue[],
@@ -116,7 +173,7 @@ export class FieldArrayControl<
       form.clearFieldTreeState(removedItemKey);
     }
 
-    const { dontValidate = false, cause = DEFAULT_CHANGE_CAUSE } = options;
+    const { dontValidate = false, cause = this.defaultChangeCause } = options;
     const notifiedNames = this.collectAffectedFields(oldValue, newValue, mutation);
 
     if (dontValidate) {

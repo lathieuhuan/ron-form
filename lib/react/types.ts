@@ -1,7 +1,10 @@
 import type {
+  DeepItemValue,
   DeepNames,
   DeepValue,
+  Except,
   FieldApi,
+  FieldArrayApi,
   FieldMeta,
   FormApi,
   HandleChangeOptions,
@@ -29,6 +32,13 @@ export interface ReactFieldStrictApi<
   meta: FieldMeta<TFormValues>;
   form: FormApi<TFormValues>;
 }
+
+export type ReactFieldArrayApi<
+  TFormValues,
+  TName extends DeepNames<TFormValues> = DeepNames<TFormValues>,
+  TItemValue = DeepItemValue<TFormValues, TName>,
+> = ReactFieldStrictApi<TFormValues, TName> &
+  Except<FieldArrayApi<TFormValues, TName, TItemValue>, "getValue">;
 
 // TODO remove if not used
 export type ReactFieldApi<TFormValues, TName extends string> =

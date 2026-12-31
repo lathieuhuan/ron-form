@@ -5,8 +5,8 @@ import {
   ERROR_CAUSES,
   VALIDATION_CAUSES,
 } from "./constants";
+import { FieldArrayControl, type FieldArrayControlOptions } from "./FieldArrayControl";
 import { FieldControl } from "./FieldControl";
-import type { FieldId } from "./FieldIdentityRegistry";
 import type { AsyncValidationSpec, FormCoreOptions, ValidationSpec } from "./FormCore";
 import { FormCore } from "./FormCore";
 import { RunningValidatorMap } from "./RunningValidatorMap";
@@ -17,6 +17,7 @@ import type {
   DeepValue,
   FieldError,
   FieldErrors,
+  FieldId,
   FieldMeta,
   FormApi,
   FormDebugSnapshot,
@@ -113,6 +114,16 @@ export class FormControl<TFormValues>
     }
 
     return field;
+  };
+
+  /**
+   * @public
+   */
+  getFieldArray = <TField extends DeepNames<TFormValues>>(
+    name: TField,
+    options?: FieldArrayControlOptions,
+  ): FieldArrayControl<TFormValues, TField> => {
+    return new FieldArrayControl(name, this, options);
   };
 
   /**

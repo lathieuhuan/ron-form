@@ -10,7 +10,7 @@ lib/
 │   ├── FormCore               — values, field state, subscriptions, lazy _devBus channel
 │   ├── FormControl            — validation, submit, reset, value subscriptions, _getDebugSnapshot; extends FormCore
 │   ├── FieldControl           — per-field APIs (change/blur handlers...)
-│   ├── FieldArrayControl      — per-field APIs for array fields (insert, remove, move, swap)
+│   ├── FieldArrayControl      — per-field APIs for array fields (insert, remove, move, swap, getItemId, getItemIds)
 │   ├── FieldIdentityRegistry  — tracks stable array item identities for metadata & async validation
 │   ├── FormMetaControl        — form-level meta with subscriptions; acts as a support for FormCore
 │   ├── RunningValidatorMap    — tracks running async validation; acts as a support for FormCore
@@ -18,8 +18,7 @@ lib/
 │   └── types/                 — interfaces for APIs, states, deep/wildcard names, validation, errors, dev events
 ├── react/                     # React bindings
 │   ├── createFormContext()       — optional context shortcut for isolated, strongly typed forms (Form, Field, FormMeta, useFormInstance)
-│   ├── fieldArray()           — creates a FieldArrayControl adapter for an array field
-│   └── hooks/                 — standalone form-accepting hooks: useForm, useField, useFieldMeta, useFieldValue, useFormMeta
+│   └── hooks/                 — standalone form-accepting hooks: useForm, useField, useFieldArray, useFieldMeta, useFieldValue, useFormMeta
 └── devtools/                  # Optional DevTools (separate entrypoints, tree-shaken from prod)
     ├── FormDevTools           — createFormDevTools() multi-form registry, ring buffer, filters, snapshots, actions
     ├── adapters/              — attachConsoleLogger(), attachStrictMode()
@@ -36,6 +35,12 @@ The library ships with `"sideEffects": false` and separate entrypoints so DevToo
 | `ron-form/react`          | `dist/react/index.js`          | `react`           |
 | `ron-form/devtools`       | `dist/devtools/index.js`       | `ron-form/core`   |
 | `ron-form/devtools/react` | `dist/devtools/react/index.js` | `react`, devtools |
+
+## Field Arrays & Subscriptions
+
+- Access array operations via `form.getFieldArray(name, options?)` (uncached `FieldArrayControl`) or `useFieldArray({ form, name })` in React.
+- `getItemId(index, defaultId?)` and `getItemIds()` expose stable `FieldId`s backed by `FieldIdentityRegistry` for React `key`s and memoized list props (`getItemIds()` returns a stable frozen `readonly FieldId[]` reference until the array structurally changes).
+- **`useFieldValue({ form, name })` on an array field** re-renders only on structural array changes (`insert`, `remove`, `move`, `swap`, whole-array/ancestor `setFieldValue`, and `reset`) — **not** on individual item or nested item-field updates (e.g. `items.0` or `items.0.name`) and not on array meta-only updates. Pair `useFieldValue` with `form.getFieldArray(name)` when rendering list containers that shouldn't re-render on item edits or array meta changes.
 
 ## Validation
 

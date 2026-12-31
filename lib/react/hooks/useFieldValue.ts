@@ -9,6 +9,13 @@ export type UseFieldValueProps<TFormValues, TKey extends DeepNames<TFormValues>>
   isEqual?: ValueEqualityFn<DeepValue<TFormValues, TKey>>;
 };
 
+/**
+ * Subscribes to the value of a single field path.
+ *
+ * For array fields, this re-renders only on structural array changes
+ * (`insert`, `remove`, `move`, `swap`, whole-array/ancestor `setFieldValue`, and `reset`),
+ * not on individual item or nested item-field updates (e.g. `items.0` or `items.0.name`).
+ */
 export function useFieldValue<TFormValues, TKey extends DeepNames<TFormValues>>({
   name,
   form,

@@ -1,5 +1,5 @@
 import { DEFAULT_META, ERROR_CAUSES, VALIDATION_CAUSES } from "./constants";
-import { type FieldId, FieldIdentityRegistry } from "./FieldIdentityRegistry";
+import { FieldIdentityRegistry } from "./FieldIdentityRegistry";
 import { FormMetaControl } from "./FormMetaControl";
 import { RunningValidatorMap } from "./RunningValidatorMap";
 import type {
@@ -10,6 +10,7 @@ import type {
   DeepNames,
   DeepValue,
   FieldErrors,
+  FieldId,
   FieldMeta,
   FormAsyncValidators,
   FormDebugSnapshot,

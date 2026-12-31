@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_FORM_META, DEFAULT_META } from "../constants";
+import { FieldArrayControl } from "../FieldArrayControl";
 import { FormControl } from "../FormControl";
 
 const defaultValues = {
@@ -29,6 +30,24 @@ describe("FormControl", () => {
       expect(form.valueSubjects.get("name")?.observers).toContain(nameSubscriber);
       expect(form.valueSubjects.get("profile.age")?.observers).toContain(profileAgeSubscriber);
       expect(form.unsubscribers).toHaveLength(2);
+    });
+  });
+
+  describe("getFieldArray", () => {
+    it("returns a new FieldArrayControl instance on each call and forwards options", () => {
+      const form = new FormControl({ defaultValues });
+
+      const first = form.getFieldArray("links");
+      const second = form.getFieldArray("links", { defaultChangeCause: "user" });
+
+      expect(first).toBeInstanceOf(FieldArrayControl);
+      expect(second).toBeInstanceOf(FieldArrayControl);
+      expect(first).not.toBe(second);
+      expect(first.form).toBe(form);
+      expect(first.name).toBe("links");
+      expect(first.defaultChangeCause).toBe("programmatic");
+      expect(second.defaultChangeCause).toBe("user");
+      expect(first.getValue()).toEqual(defaultValues.links);
     });
   });
 

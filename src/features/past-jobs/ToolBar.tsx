@@ -1,6 +1,5 @@
-import { fieldArray } from "@lib/react";
 import { Button } from "@src/components/Button";
-import { useMemo, useRef } from "react";
+import { useRef } from "react";
 import { DEFAULT_PAST_JOB_PROPS } from "./constants";
 import { useFormInstance } from "./context";
 
@@ -12,15 +11,10 @@ export function ToolBar({ onRequestReorder }: ToolBarProps) {
   const form = useFormInstance();
   const nextId = useRef(1);
 
-  const pastJobsApi = useMemo(() => {
-    return fieldArray({
-      name: "pastJobs",
-      form,
-    });
-  }, [form]);
+  const pastJobs = form.getFieldArray("pastJobs");
 
   const handleAddPastJob = () => {
-    const newPastJobs = pastJobsApi.insert({
+    const newPastJobs = pastJobs.insert({
       id: `${nextId.current++}`,
       ...DEFAULT_PAST_JOB_PROPS,
     });

@@ -143,8 +143,13 @@ export type DeepValue<TValue, TAccessor> = unknown extends TValue
       ? WildcardDeepRecord<TValue>[TAccessor]
       : never;
 
-export type DeepItemValue<TValues, TField> =
-  DeepValue<TValues, TField> extends Array<infer TItem> ? TItem : never;
+export type DeepItemValue<TValues, TField> = [NonNullable<DeepValue<TValues, TField>>] extends [
+  never,
+]
+  ? never
+  : NonNullable<DeepValue<TValues, TField>> extends Array<infer TItem>
+    ? TItem
+    : never;
 
 // ===== WILDCARD ARRAY NAME - VALUE =====
 
