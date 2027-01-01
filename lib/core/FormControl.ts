@@ -12,7 +12,6 @@ import { FormCore } from "./FormCore";
 import { RunningValidatorMap } from "./RunningValidatorMap";
 import type {
   AnyObject,
-  ValueChangeData as ApiValueChangeData,
   DeepNames,
   DeepValue,
   FieldError,
@@ -20,52 +19,35 @@ import type {
   FieldId,
   FieldMeta,
   FormApi,
-  FormDebugSnapshot,
   Noop,
   SetFieldValueOptions,
   Updater,
   ValidateSyncOptions,
   ValidationCause,
   ValidationResult,
+  ValueSubscribers,
 } from "./types";
 import { clone } from "./utils/clone";
 import { collectFieldPaths } from "./utils/collectFieldPaths";
-import { createSubject, type Observer, type Subject } from "./utils/createSubject";
 import { newPatcher } from "./utils/newPatcher";
 import { entries, get, isPlainObject, keys, set, update } from "./utils/object";
 import { parseRawError } from "./utils/parseRawError";
 import { parseWildcardDeepNames } from "./utils/parseWildcardDeepNames";
 import { transformErrors } from "./utils/transformErrors";
 
-type ValueChangeData<TFormValues, TKey extends DeepNames<TFormValues>> = Omit<
-  ApiValueChangeData<TFormValues, TKey>,
-  "form"
-> & {
-  form: FormControl<TFormValues>;
-};
-
-type ValueSubjects<TFormValues, TKey extends DeepNames<TFormValues>> = Map<
-  TKey,
-  Subject<ValueChangeData<TFormValues, TKey>>
->;
-
-type ValueSubscribers<TFormValues> = {
-  [key in DeepNames<TFormValues>]?: (props: ValueChangeData<TFormValues, key>) => void;
-};
-
-interface OnSubmitData<TFormValues> {
+type OnSubmitData<TFormValues> = {
   values: TFormValues;
   form: FormControl<TFormValues>;
-}
+};
 
 type AllFieldErrors<TFormValues> = Partial<
   Record<DeepNames<TFormValues>, FieldErrors<DeepNames<TFormValues>>>
 >;
 
-interface OnSubmitFailedData<TFormValues> {
+type OnSubmitFailedData<TFormValues> = {
   errors: AllFieldErrors<TFormValues>;
   form: FormControl<TFormValues>;
-}
+};
 
 export interface FormControlOptions<TFormValues> extends FormCoreOptions<TFormValues> {
   valueSubscribers?: ValueSubscribers<TFormValues>;
@@ -80,7 +62,6 @@ export class FormControl<TFormValues>
   onSubmit?: FormControlOptions<TFormValues>["onSubmit"];
   onSubmitFailed?: FormControlOptions<TFormValues>["onSubmitFailed"];
 
-  valueSubjects: ValueSubjects<TFormValues, DeepNames<TFormValues>> = new Map();
   fieldControls: Map<DeepNames<TFormValues>, FieldControl<TFormValues, any>> = new Map();
   unsubscribers: Noop[] = [];
 
@@ -127,20 +108,6 @@ export class FormControl<TFormValues>
     options?: FieldArrayControlOptions,
   ): FieldArrayControl<TFormValues, TField> => {
     return new FieldArrayControl(name, this, options);
-  };
-
-  /**
-   * @public
-   */
-  subscribeFieldValue = <TField extends DeepNames<TFormValues>>(
-    name: TField,
-    subscriber: Observer<ValueChangeData<TFormValues, TField>>,
-  ) => {
-    const subject = this.valueSubjects.get(name) || createSubject();
-
-    this.valueSubjects.set(name, subject);
-
-    return (subject as Subject<ValueChangeData<TFormValues, TField>>).subscribe(subscriber);
   };
 
   _runSyncValidator = <TField extends DeepNames<TFormValues>>(
@@ -880,20 +847,5 @@ export class FormControl<TFormValues>
       type: "form:reset",
       timestamp: Date.now(),
     }));
-  };
-
-  override _getDebugSnapshot = (): FormDebugSnapshot<TFormValues> => {
-    const subscribedValuePaths: DeepNames<TFormValues>[] = [];
-
-    for (const [path, subject] of this.valueSubjects.entries()) {
-      if (subject.observers.length > 0) {
-        subscribedValuePaths.push(path);
-      }
-    }
-
-    return this._buildDebugSnapshot(
-      subscribedValuePaths,
-      (path) => this.valueSubjects.get(path)?.observers.length ?? 0,
-    );
   };
 }

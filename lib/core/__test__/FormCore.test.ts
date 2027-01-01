@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { DEFAULT_META } from "../constants";
+import { DEFAULT_CHANGE_CAUSE, DEFAULT_META } from "../constants";
 import { FormCore } from "../FormCore";
+import type { FormApi } from "../types";
 
 const defaultValues = {
   name: "John",
@@ -222,6 +223,43 @@ describe("FormCore", () => {
       const meta = { ...DEFAULT_META, isTouched: true };
 
       form.metaSubjects.get("name")?.next(meta);
+
+      expect(subscriber).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("subscribeFieldValue", () => {
+    it("notifies subscribers when field value changes", () => {
+      const form = new FormCore({ defaultValues });
+      const subscriber = vi.fn();
+      const changeData = {
+        value: "Jane",
+        oldValue: defaultValues.name,
+        cause: DEFAULT_CHANGE_CAUSE,
+        form: form as unknown as FormApi<typeof defaultValues>,
+      };
+
+      form.subscribeFieldValue("name", subscriber);
+      form.valueSubjects.get("name")?.next(changeData);
+
+      expect(subscriber).toHaveBeenCalledOnce();
+      expect(subscriber).toHaveBeenCalledWith(changeData);
+    });
+
+    it("stops notifying after unsubscribe", () => {
+      const form = new FormCore({ defaultValues });
+      const subscriber = vi.fn();
+      const changeData = {
+        value: "Jane",
+        oldValue: defaultValues.name,
+        cause: DEFAULT_CHANGE_CAUSE,
+        form: form as unknown as FormApi<typeof defaultValues>,
+      };
+
+      const unsubscribe = form.subscribeFieldValue("name", subscriber);
+      unsubscribe();
+
+      form.valueSubjects.get("name")?.next(changeData);
 
       expect(subscriber).not.toHaveBeenCalled();
     });

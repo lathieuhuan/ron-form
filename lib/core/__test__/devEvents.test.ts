@@ -631,7 +631,8 @@ describe("_getDebugSnapshot", () => {
 
   it("works directly on FormCore base instances", () => {
     const core = new FormCore({ defaultValues });
-    const unsub = core.subscribeFieldMeta("name", () => {});
+    const unsubMeta = core.subscribeFieldMeta("name", () => {});
+    const unsubValue = core.subscribeFieldValue("email", () => {});
 
     const snapshot = core._getDebugSnapshot();
 
@@ -643,8 +644,16 @@ describe("_getDebugSnapshot", () => {
       metaSubscriberCount: 1,
       valueSubscriberCount: 0,
     });
+    expect(snapshot.fields.find((f) => f.path === "email")).toMatchObject({
+      path: "email",
+      fieldId: "email",
+      value: "jane@example.com",
+      metaSubscriberCount: 0,
+      valueSubscriberCount: 1,
+    });
 
-    unsub();
+    unsubMeta();
+    unsubValue();
   });
 });
 

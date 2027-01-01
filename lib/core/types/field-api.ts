@@ -12,9 +12,9 @@ import type { FieldMeta } from "./state";
  */
 export type FieldId = string;
 
-export type HandleChangeOptions = {
+export interface HandleChangeOptions {
   cause?: ChangeCause;
-};
+}
 
 export interface FieldApi<TFormValues, TName extends DeepNames<TFormValues>> {
   name: TName;

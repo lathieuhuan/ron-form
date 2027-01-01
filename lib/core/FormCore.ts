@@ -21,6 +21,7 @@ import type {
   ValidationCause,
   Validator,
   ValidatorMap,
+  ValueChangeData,
 } from "./types";
 import { clone } from "./utils/clone";
 import { collectFieldPaths } from "./utils/collectFieldPaths";
@@ -28,6 +29,11 @@ import { createSubject, type Observer, type Subject } from "./utils/createSubjec
 import { newPatcher } from "./utils/newPatcher";
 import { get } from "./utils/object";
 import { toWildCardDeepName } from "./utils/toWildCardDeepName";
+
+type ValueSubjects<TFormValues> = Map<
+  DeepNames<TFormValues>,
+  Subject<ValueChangeData<TFormValues, DeepNames<TFormValues>>>
+>;
 
 type MetaSubjects<TFormValues> = Map<DeepNames<TFormValues>, Subject<FieldMeta<TFormValues>>>;
 
@@ -85,6 +91,7 @@ export class FormCore<TFormValues> {
   };
   runningValidatorMap = new RunningValidatorMap();
 
+  valueSubjects: ValueSubjects<TFormValues> = new Map();
   metaSubjects: MetaSubjects<TFormValues> = new Map();
   _devBus: Subject<FormDevEvent> = createSubject<FormDevEvent>();
 
@@ -309,6 +316,20 @@ export class FormCore<TFormValues> {
   };
 
   /**
+   * @public
+   */
+  subscribeFieldValue = <TName extends DeepNames<TFormValues>>(
+    name: TName,
+    subscriber: Observer<ValueChangeData<TFormValues, TName>>,
+  ) => {
+    const subject = this.valueSubjects.get(name) || createSubject();
+
+    this.valueSubjects.set(name, subject);
+
+    return (subject as Subject<ValueChangeData<TFormValues, TName>>).subscribe(subscriber);
+  };
+
+  /**
    * If `meta` is the same reference as the current one,
    * this method will short circuit and return `false`.
    * Otherwise, it persists `meta`, notifies `metaSubjects`, and returns `true`.
@@ -384,10 +405,7 @@ export class FormCore<TFormValues> {
     });
   };
 
-  protected _buildDebugSnapshot = (
-    extraPaths?: Iterable<DeepNames<TFormValues>>,
-    getValueSubscriberCount?: (path: DeepNames<TFormValues>) => number,
-  ): FormDebugSnapshot<TFormValues> => {
+  _getDebugSnapshot = (): FormDebugSnapshot<TFormValues> => {
     const values = clone(this._values);
     const defaultValues = clone(this._defaultValues);
     const formMeta = { ...this.meta.get() };
@@ -408,8 +426,8 @@ export class FormCore<TFormValues> {
       }
     }
 
-    if (extraPaths) {
-      for (const path of extraPaths) {
+    for (const [path, subject] of this.valueSubjects.entries()) {
+      if (subject.observers.length > 0) {
         pathSet.add(path);
       }
     }
@@ -433,7 +451,7 @@ export class FormCore<TFormValues> {
         value: get(values, path),
         meta,
         metaSubscriberCount: this.metaSubjects.get(path)?.observers.length ?? 0,
-        valueSubscriberCount: getValueSubscriberCount?.(path) ?? 0,
+        valueSubscriberCount: this.valueSubjects.get(path)?.observers.length ?? 0,
       });
     }
 
@@ -479,9 +497,5 @@ export class FormCore<TFormValues> {
       },
       pendingAsync,
     };
-  };
-
-  _getDebugSnapshot = (): FormDebugSnapshot<TFormValues> => {
-    return this._buildDebugSnapshot();
   };
 }

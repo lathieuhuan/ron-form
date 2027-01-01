@@ -7,7 +7,7 @@
 
 ## Typescript
 
-- Prefer `type` to `interface`. Use `interface` only when `type` cannot achieve the desired result.
+- In general, prefer `type` to `interface`. Use `interface` when `type` cannot achieve the desired result, such as intention for declaration merging.
 - Avoid type `any` as much as possible.
 - Always include `default` in switch/case and type guard with `never` if all cases are handled:
 

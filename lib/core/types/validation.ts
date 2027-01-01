@@ -9,8 +9,8 @@ export type ErrorCauseType = ValidationCause | `${ValidationCause}Async`;
 
 export type RawError = string | { message: string };
 
-// biome-ignore lint/complexity/noBannedTypes: intentional for declaration merging
-export type ErrorMeta = {};
+// biome-ignore lint/suspicious/noEmptyInterface: intentional for declaration merging
+export interface ErrorMeta {}
 
 export interface FieldError<TKey> {
   path: TKey;

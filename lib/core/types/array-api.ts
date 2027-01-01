@@ -3,15 +3,15 @@ import type { DeepItemValue, DeepNames } from "./name-value";
 
 // FOR EXTERNAL USE, do NOT define internal-only APIs in here
 
-export type ArrayUpdateOptions = {
+export interface ArrayUpdateOptions {
   /** If true, skip array validation. Item validators are not run by array mutations. */
   dontValidate?: boolean;
   cause?: ChangeCause;
-};
+}
 
-export type FieldArrayOptions = {
+export interface FieldArrayOptions {
   defaultChangeCause?: ChangeCause;
-};
+}
 
 export interface FieldArrayApi<
   TFormValues,

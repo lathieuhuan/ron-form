@@ -8,35 +8,35 @@ import type { FieldError, FieldErrors, ValidationCause } from "./validation";
 
 // FOR EXTERNAL USE, do NOT define internal-only APIs in here
 
-export type FormMetaApi = {
+export interface FormMetaApi {
   get(): FormMeta;
   set(changes: Partial<FormMeta> | ((meta: FormMeta) => Partial<FormMeta>)): void;
   subscribe(subscriber: (meta: FormMeta) => void): () => void;
-};
+}
 
 export type ChangeCause = "user" | "programmatic";
 
-export type ValueChangeData<TFormValues, TKey extends DeepNames<TFormValues>> = {
+export interface ValueChangeData<TFormValues, TKey extends DeepNames<TFormValues>> {
   value: DeepValue<TFormValues, TKey>;
   oldValue: DeepValue<TFormValues, TKey>;
   cause: ChangeCause;
   form: FormApi<TFormValues>;
-};
+}
 
-export type SetFieldValueOptions = {
+export interface SetFieldValueOptions {
   dontTouch?: boolean;
   dontDirty?: boolean;
   dontValidate?: boolean;
   cause?: ChangeCause;
-};
+}
 
-export type ValidateSyncOptions = {
+export interface ValidateSyncOptions {
   shouldBlur: boolean;
   shouldTouch: boolean;
   shouldDirty: boolean;
-};
+}
 
-type ValueSubscribers<TFormValues> = {
+export type ValueSubscribers<TFormValues> = {
   [key in DeepNames<TFormValues>]?: (props: ValueChangeData<TFormValues, key>) => void;
 };
 
