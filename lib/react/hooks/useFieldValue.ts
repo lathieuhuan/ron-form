@@ -1,5 +1,5 @@
 import { useMemo, useRef, useSyncExternalStore } from "react";
-import type { DeepNames, DeepValue, FormApi, FormControl } from "../../core";
+import type { DeepNames, DeepValue, FormApi } from "../../core";
 
 export type ValueEqualityFn<TValue> = (nextValue: TValue, prevValue: TValue) => boolean;
 
@@ -21,7 +21,7 @@ export function useFieldValue<TFormValues, TKey extends DeepNames<TFormValues>>(
   form,
   isEqual,
 }: UseFieldValueProps<TFormValues, TKey>): DeepValue<TFormValues, TKey> {
-  const field = (form as FormControl<TFormValues>).getField(name);
+  const field = form.getField(name);
   const isEqualRef = useRef(isEqual);
   isEqualRef.current = isEqual;
 

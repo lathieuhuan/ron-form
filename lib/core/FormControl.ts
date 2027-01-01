@@ -661,14 +661,6 @@ export class FormControl<TFormValues>
    * @public
    */
   handleSubmit = () => {
-    // TODO this also notify
-    this.meta.set(({ submitCount }) => ({
-      isTouched: true,
-      submitCount: submitCount + 1,
-    }));
-
-    let isValid = true;
-
     const updateMap = new Map<DeepNames<TFormValues>, FieldMeta<TFormValues>>();
 
     const updateField = (name: DeepNames<TFormValues>, cause: ValidationCause) => {
@@ -677,14 +669,13 @@ export class FormControl<TFormValues>
       metaPatcher.set("isTouched", true);
 
       const errors = this._runSyncValidator(this.validationSpec(cause, name));
+      const currentErrors = metaPatcher.current.errors;
 
-      if (errors.length > 0) {
-        isValid = false;
-
-        metaPatcher.set("errors", (prev) => ({
-          ...prev,
+      if (errors.length > 0 || currentErrors[cause].length > 0) {
+        metaPatcher.set("errors", {
+          ...currentErrors,
           [cause]: errors,
-        }));
+        });
       }
 
       updateMap.set(name, metaPatcher.current);
@@ -706,35 +697,37 @@ export class FormControl<TFormValues>
       this.updateAndNotifyFieldMeta(name, meta);
     }
 
-    this.syncMeta();
+    this.syncMeta({
+      isTouched: true,
+      submitCount: this.meta.get().submitCount + 1,
+    });
 
-    const collectErrorMap = (): AllFieldErrors<TFormValues> => {
-      const errors: AllFieldErrors<TFormValues> = {};
+    const submitErrors: AllFieldErrors<TFormValues> = {};
+    let hasErrors = false;
 
-      for (const fieldId of this.fieldMetaMap.keys()) {
-        const name = this.fieldNameFrom(fieldId);
-
-        if (name == null) {
-          continue;
-        }
-
-        if (this.isFieldError(name)) {
-          // call `getFieldMeta` so that we can fix mismatched error paths
-          errors[name] = this.getFieldMeta(name).errors;
-        }
+    for (const [fieldId, meta] of this.fieldMetaMap.entries()) {
+      if (!ERROR_CAUSES.some((cause) => meta.errors[cause].length > 0)) {
+        continue;
       }
 
-      return errors;
-    };
+      const name = this.fieldNameFrom(fieldId);
 
-    const submitErrors =
-      !isValid && (this.onSubmitFailed || this._hasDevObservers()) ? collectErrorMap() : null;
+      if (name == null) {
+        continue;
+      }
+
+      // call `getFieldMeta` so that we can fix mismatched error paths
+      submitErrors[name] = this.getFieldMeta(name).errors;
+      hasErrors = true;
+    }
+
+    const isValid = !hasErrors;
 
     this._emitDevEvent(() => ({
       type: "form:submit",
       valid: isValid,
       submitCount: this.meta.get().submitCount,
-      errorFields: submitErrors ? Object.keys(submitErrors) : [],
+      errorFields: isValid ? [] : Object.keys(submitErrors),
       timestamp: Date.now(),
     }));
 
@@ -743,7 +736,7 @@ export class FormControl<TFormValues>
         values: clone(this._values),
         form: this,
       });
-    } else if (submitErrors) {
+    } else {
       this.onSubmitFailed?.({
         errors: submitErrors,
         form: this,

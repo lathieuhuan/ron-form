@@ -17,6 +17,7 @@ import type {
   FormDevEvent,
   FormDiagnostic,
   FormDiagnosticInput,
+  FormMeta,
   FormValidators,
   ValidationCause,
   Validator,
@@ -380,9 +381,9 @@ export class FormCore<TFormValues> {
     return true;
   };
 
-  syncMeta = () => {
+  syncMeta = (extra?: Partial<FormMeta>) => {
     let isBlurred = false;
-    let isTouched = false;
+    let isTouched = this.meta.get().submitCount > 0;
     let isDirty = false;
     let isValidating = false;
 
@@ -402,6 +403,7 @@ export class FormCore<TFormValues> {
       isTouched,
       isDirty,
       isValidating,
+      ...extra,
     });
   };
 

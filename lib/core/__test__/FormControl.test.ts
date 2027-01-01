@@ -331,6 +331,113 @@ describe("FormControl", () => {
       expect(form.meta.get().isTouched).toBe(true);
     });
 
+    it("keeps form meta isTouched true when no validators are registered", () => {
+      const form = new FormControl({ defaultValues });
+
+      form.handleSubmit();
+
+      expect(form.meta.get()).toEqual({
+        isBlurred: false,
+        isTouched: true,
+        isDirty: false,
+        isValidating: false,
+        submitCount: 1,
+      });
+    });
+
+    it("notifies form meta subscribers only once on submit", () => {
+      const subscriber = vi.fn();
+      const form = new FormControl({
+        defaultValues,
+        changeValidators: {
+          name: () => "Name is required",
+        },
+      });
+
+      form.meta.subscribe(subscriber);
+      form.handleSubmit();
+
+      expect(subscriber).toHaveBeenCalledOnce();
+      expect(subscriber).toHaveBeenCalledWith({
+        isBlurred: false,
+        isTouched: true,
+        isDirty: false,
+        isValidating: false,
+        submitCount: 1,
+      });
+    });
+
+    it("clears stale sync errors when validation passes on submit", () => {
+      const onSubmit = vi.fn();
+      const onSubmitFailed = vi.fn();
+      const emailMetaSubscriber = vi.fn();
+      const validName = "Jane";
+      const validEmail = "jane@example.com";
+
+      const form = new FormControl({
+        defaultValues,
+        changeValidators: {
+          name: (value) => (value.length > 0 ? null : "Name is required"),
+        },
+        blurValidators: {
+          email: (value) => (value.includes("@") ? null : "Invalid email"),
+        },
+        onSubmit,
+        onSubmitFailed,
+      });
+
+      form.validateSync("name", "change");
+      form.validateSync("email", "blur");
+
+      expect(form.getFieldErrorMap("name").change).toHaveLength(1);
+      expect(form.getFieldErrorMap("email").blur).toHaveLength(1);
+
+      form.setFieldValue("name", validName, { dontValidate: true });
+      form.setFieldValue("email", validEmail);
+      form.subscribeFieldMeta("email", emailMetaSubscriber);
+
+      form.handleSubmit();
+
+      expect(form.getFieldErrorMap("name").change).toEqual([]);
+      expect(form.getFieldErrorMap("email").blur).toEqual([]);
+      expect(emailMetaSubscriber).toHaveBeenCalledOnce();
+      expect(onSubmit).toHaveBeenCalledOnce();
+      expect(onSubmitFailed).not.toHaveBeenCalled();
+    });
+
+    it("fails submit when existing async errors are present", async () => {
+      const onSubmit = vi.fn();
+      const onSubmitFailed = vi.fn();
+      const asyncErrorMessage = "Username is taken";
+
+      const form = new FormControl({
+        defaultValues,
+        changeAsyncValidators: {
+          name: async () => asyncErrorMessage,
+        },
+        blurAsyncValidators: {
+          email: async () => "Email is already registered",
+        },
+        onSubmit,
+        onSubmitFailed,
+      });
+
+      await form.validateAsync("name", "change");
+      await form.validateAsync("email", "blur");
+
+      form.handleSubmit();
+
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(onSubmitFailed).toHaveBeenCalledOnce();
+      expect(onSubmitFailed).toHaveBeenCalledWith({
+        form,
+        errors: {
+          name: form.getFieldErrorMap("name"),
+          email: form.getFieldErrorMap("email"),
+        },
+      });
+    });
+
     it("increments submit count", () => {
       const form = new FormControl({ defaultValues });
 

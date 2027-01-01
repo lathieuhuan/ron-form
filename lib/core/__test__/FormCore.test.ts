@@ -533,5 +533,20 @@ describe("FormCore", () => {
         submitCount: 0,
       });
     });
+
+    it("preserves isTouched when submitCount is greater than 0 even if no field is touched", () => {
+      const form = new FormCore({ defaultValues });
+
+      form.syncMeta({ isTouched: true, submitCount: 1 });
+      form.syncMeta();
+
+      expect(form.meta.get()).toEqual({
+        isBlurred: false,
+        isTouched: true,
+        isDirty: false,
+        isValidating: false,
+        submitCount: 1,
+      });
+    });
   });
 });

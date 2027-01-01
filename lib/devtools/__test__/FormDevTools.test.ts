@@ -481,6 +481,9 @@ describe("createFormDevTools", () => {
 
       // Submit & reset
       form.setFieldValue("name", "ValidName", { dontValidate: true });
+      const validResult = await devtools.validateField(FORM_A_ID, "name");
+      expect(validResult?.syncErrors).toHaveLength(0);
+      expect(validResult?.asyncErrors).toHaveLength(0);
       expect(devtools.submit(FORM_A_ID)).toBe(true);
       expect(onSubmit).toHaveBeenCalledTimes(1);
 
