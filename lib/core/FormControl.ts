@@ -1,12 +1,12 @@
 import {
   DEFAULT_CHANGE_CAUSE,
   DEFAULT_FORM_META,
-  DEFAULT_META,
   ERROR_CAUSES,
   VALIDATION_CAUSES,
 } from "./constants";
 import { FieldArrayControl, type FieldArrayControlOptions } from "./FieldArrayControl";
 import { FieldControl } from "./FieldControl";
+import { FieldValueSetter } from "./FieldValueSetter";
 import type { AsyncValidationSpec, FormCoreOptions, ValidationSpec } from "./FormCore";
 import { FormCore } from "./FormCore";
 import { RunningValidatorMap } from "./RunningValidatorMap";
@@ -19,18 +19,15 @@ import type {
   FieldId,
   FieldMeta,
   FormApi,
-  Noop,
   SetFieldValueOptions,
   Updater,
   ValidateSyncOptions,
   ValidationCause,
   ValidationResult,
-  ValueSubscribers,
 } from "./types";
 import { clone } from "./utils/clone";
-import { collectFieldPaths } from "./utils/collectFieldPaths";
 import { newPatcher } from "./utils/newPatcher";
-import { entries, get, isPlainObject, keys, set, update } from "./utils/object";
+import { get, keys, update } from "./utils/object";
 import { parseRawError } from "./utils/parseRawError";
 import { parseWildcardDeepNames } from "./utils/parseWildcardDeepNames";
 import { transformErrors } from "./utils/transformErrors";
@@ -50,7 +47,6 @@ type OnSubmitFailedData<TFormValues> = {
 };
 
 export interface FormControlOptions<TFormValues> extends FormCoreOptions<TFormValues> {
-  valueSubscribers?: ValueSubscribers<TFormValues>;
   onSubmit?: (data: OnSubmitData<TFormValues>) => void;
   onSubmitFailed?: (data: OnSubmitFailedData<TFormValues>) => void;
 }
@@ -59,29 +55,18 @@ export class FormControl<TFormValues>
   extends FormCore<TFormValues>
   implements FormApi<TFormValues>
 {
-  onSubmit?: FormControlOptions<TFormValues>["onSubmit"];
-  onSubmitFailed?: FormControlOptions<TFormValues>["onSubmitFailed"];
+  private fieldValueSetter = new FieldValueSetter(this);
 
   fieldControls: Map<DeepNames<TFormValues>, FieldControl<TFormValues, any>> = new Map();
-  unsubscribers: Noop[] = [];
+
+  onSubmit?: FormControlOptions<TFormValues>["onSubmit"];
+  onSubmitFailed?: FormControlOptions<TFormValues>["onSubmitFailed"];
 
   constructor(options: FormControlOptions<TFormValues> = {}) {
     super(options);
 
     this.onSubmit = options.onSubmit;
     this.onSubmitFailed = options.onSubmitFailed;
-
-    const { valueSubscribers } = options;
-
-    if (valueSubscribers) {
-      for (const [name, subscriber] of entries(valueSubscribers)) {
-        if (!subscriber) continue;
-
-        const unsubscribe = this.subscribeFieldValue(name, subscriber);
-
-        this.unsubscribers.push(unsubscribe);
-      }
-    }
   }
 
   /**
@@ -468,168 +453,7 @@ export class FormControl<TFormValues>
     value: DeepValue<TFormValues, TField>,
     options: SetFieldValueOptions = {},
   ): boolean => {
-    const clonedValue = isPlainObject(value) ? clone(value) : value;
-    const oldValues = clone(this._values);
-
-    const setResult = set(this._values as AnyObject, name, clonedValue);
-
-    if (!setResult.ok) {
-      this._emitDiagnostic(() => ({
-        code: "SET_VALUE_FAILED",
-        severity: "error",
-        message: `Failed to set field "${name}" (${setResult.reason}).`,
-        path: name,
-        context: {
-          path: name,
-          reason: setResult.reason,
-          ...(setResult.segment !== undefined ? { segment: setResult.segment } : {}),
-          ...(setResult.cause !== undefined ? { cause: setResult.cause } : {}),
-        },
-      }));
-      return false;
-    }
-
-    const {
-      dontTouch = false,
-      dontDirty = false,
-      dontValidate = false,
-      cause = DEFAULT_CHANGE_CAUSE,
-    } = options;
-
-    const oldFieldValue = get(oldValues, name);
-    const replacesArray = Array.isArray(oldFieldValue) || Array.isArray(value);
-    const arrayId = replacesArray ? this.fieldIdRegistry.toFieldId(name, this._values) : null;
-
-    const removedItemIds =
-      arrayId != null
-        ? this.fieldIdRegistry.replace(arrayId, Array.isArray(value) ? value.length : 0)
-        : [];
-
-    this._emitDevEvent(() => ({
-      type: "field:value",
-      path: name,
-      oldValue: oldFieldValue,
-      value: this.getFieldValue(name),
-      cause,
-      replacedArray: replacesArray,
-      timestamp: Date.now(),
-    }));
-
-    // Remove old array items
-    for (const removedItemId of removedItemIds) {
-      this.clearFieldTreeState(removedItemId);
-    }
-
-    // TOCHECK
-    const presentFields = new Set(collectFieldPaths(value, name, [name]));
-    const notifiedFields = new Set<DeepNames<TFormValues>>(presentFields);
-
-    if (replacesArray) {
-      collectFieldPaths(oldFieldValue, name, [name]).forEach((subField) => {
-        notifiedFields.add(subField as DeepNames<TFormValues>);
-      });
-
-      for (const subscribedField of [...this.metaSubjects.keys(), ...this.valueSubjects.keys()]) {
-        if (subscribedField === name || subscribedField.startsWith(`${name}.`)) {
-          notifiedFields.add(subscribedField);
-        }
-      }
-    }
-
-    if (dontValidate) {
-      for (const subField of notifiedFields) {
-        const subFieldValue = this.getFieldValue(subField);
-        const isPresent = presentFields.has(subField);
-
-        if (isPresent) {
-          const metaPatcher = newPatcher(this.getFieldMeta(subField));
-
-          if (!dontTouch) {
-            metaPatcher.set("isTouched", true);
-          }
-          if (!dontDirty) {
-            metaPatcher.set("isDirty", true);
-          }
-          metaPatcher.set("isValidating", false);
-
-          this.updateAndNotifyFieldMeta(subField, metaPatcher.current);
-        } else {
-          this.metaSubjects.get(subField)?.next(DEFAULT_META);
-        }
-
-        this.valueSubjects.get(subField)?.next({
-          value: subFieldValue,
-          oldValue: get(oldValues, subField),
-          form: this,
-          cause,
-        });
-      }
-
-      this.syncMeta();
-
-      return true;
-    }
-
-    // ===== VALIDATE =====
-
-    const asyncValidateSpecs: AsyncValidationSpec<TFormValues, DeepNames<TFormValues>>[] = [];
-
-    // TOCHECK
-    for (const subField of presentFields) {
-      // TOCHECK
-      const subFieldValue = this.getFieldValue(subField);
-
-      const validationSpec = this.validationSpec("change", subField, subFieldValue);
-      const meta = this._validateSync(validationSpec, {
-        shouldBlur: false,
-        shouldTouch: !dontTouch,
-        shouldDirty: !dontDirty,
-      });
-
-      this.updateAndNotifyFieldMeta(subField, meta);
-
-      this.valueSubjects.get(subField)?.next({
-        value: subFieldValue,
-        oldValue: get(oldValues, subField),
-        form: this,
-        cause,
-      });
-
-      // TODO add an option to validate async even if there are sync errors
-      if (meta.errors.change.length > 0) {
-        continue;
-      }
-
-      asyncValidateSpecs.push(this.asyncValidationSpec("change", subField, subFieldValue));
-    }
-
-    // TOCHECK
-    for (const notifiedField of notifiedFields) {
-      if (presentFields.has(notifiedField)) {
-        continue;
-      }
-
-      const subFieldValue = this.getFieldValue(notifiedField);
-
-      this.metaSubjects.get(notifiedField)?.next(DEFAULT_META);
-      this.valueSubjects.get(notifiedField)?.next({
-        value: subFieldValue,
-        oldValue: get(oldValues, notifiedField),
-        form: this,
-        cause,
-      });
-    }
-    // TOCHECK
-
-    this.syncMeta();
-
-    // ===== ASYNC VALIDATION =====
-
-    for (const spec of asyncValidateSpecs) {
-      this.scheduleAsyncValidation(spec);
-    }
-
-    return true;
+    return this.fieldValueSetter.set(name, value, options);
   };
 
   /**

@@ -14,6 +14,12 @@ This repository contains 2 parts: the ron-form library and the web app for ron-f
   - `lib/devtools`: Optional DevTools shipped via separate entrypoints (`ron-form/devtools` headless controller + `attachConsoleLogger`/`attachStrictMode` adapters, and `ron-form/devtools/react` `<RonFormDevTools />` panel).
 - Unit tests are colocated in a `__test__` folder inside each corresponding directory (e.g., `lib/core/__test__`, `lib/core/utils/__test__`, `lib/devtools/__test__`, `lib/devtools/react/__test__`).
 
+### Documentation
+
+- Repo-wide documentation, architecture plans, and cross-package guides live in `docs/` at the repository root.
+- Package-specific documentation (internal flows, design notes, specs) lives in `lib/<package>/docs/` (e.g., `lib/core/docs/`, `lib/react/docs/`, `lib/devtools/docs/`).
+- Check both `docs/` and the relevant `lib/<package>/docs/` directory before making non-trivial changes, and keep existing docs in sync when behavior changes.
+
 ### Public vs. Internal APIs
 
 - Public API interfaces in `lib/core/types/` (such as `FormApi` in `form-api.ts` and `FieldApi` in `field-api.ts`) are meant strictly for host applications outside `lib/`. Do not add internal or adapter-only APIs to these interfaces.

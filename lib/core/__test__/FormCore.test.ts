@@ -263,6 +263,24 @@ describe("FormCore", () => {
 
       expect(subscriber).not.toHaveBeenCalled();
     });
+
+    it("removes empty subjects on unsubscribe and ignores repeated unsubscribe calls", () => {
+      const form = new FormCore({ defaultValues });
+      const subA = vi.fn();
+      const subB = vi.fn();
+
+      const unsubA = form.subscribeFieldValue("name", subA);
+      const unsubB = form.subscribeFieldValue("name", subB);
+
+      unsubA();
+      unsubA(); // repeated call must not affect subB or ref-count
+
+      expect(form.valueSubjects.has("name")).toBe(true);
+
+      unsubB();
+
+      expect(form.valueSubjects.has("name")).toBe(false);
+    });
   });
 
   describe("updateAndNotifyFieldMeta", () => {

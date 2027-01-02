@@ -238,6 +238,152 @@ describe("FormControl setFieldValue", () => {
     expect(asyncValidator).not.toHaveBeenCalled();
   });
 
+  it("cancels pending debounced async validation when sync validation fails", async () => {
+    vi.useFakeTimers();
+
+    const debounceMs = 100;
+    const asyncValidator = vi.fn(async () => "Async error");
+    const form = new FormControl({
+      defaultValues,
+      changeValidators: {
+        name: (value) => (value.length < 3 ? "Too short" : null),
+      },
+      changeAsyncValidators: {
+        name: asyncValidator,
+      },
+      asyncDebounceMs: debounceMs,
+    });
+
+    form.setFieldValue("name", "Jane");
+    await vi.advanceTimersByTimeAsync(debounceMs / 2);
+
+    form.setFieldValue("name", "Jo");
+    await vi.advanceTimersByTimeAsync(debounceMs);
+
+    expect(asyncValidator).not.toHaveBeenCalled();
+    expect(form.getFieldErrorMap("name").changeAsync).toEqual([]);
+
+    vi.useRealTimers();
+  });
+
+  it("aborts in-flight async validation when sync validation fails", async () => {
+    vi.useFakeTimers();
+
+    const debounceMs = 100;
+    let resolveValidator: (value: string | null) => void = () => {};
+    const asyncValidator = vi.fn(
+      () =>
+        new Promise<string | null>((resolve) => {
+          resolveValidator = resolve;
+        }),
+    );
+    const form = new FormControl({
+      defaultValues,
+      changeValidators: {
+        name: (value) => (value.length < 3 ? "Too short" : null),
+      },
+      changeAsyncValidators: {
+        name: asyncValidator,
+      },
+      asyncDebounceMs: debounceMs,
+    });
+
+    form.setFieldValue("name", "Jane");
+    await vi.advanceTimersByTimeAsync(debounceMs);
+
+    expect(form.getFieldMeta("name").isValidating).toBe(true);
+    expect(form.meta.get().isValidating).toBe(true);
+
+    form.setFieldValue("name", "Jo");
+
+    expect(form.getFieldMeta("name").isValidating).toBe(false);
+    expect(form.meta.get().isValidating).toBe(false);
+
+    resolveValidator("Stale async error");
+    await vi.runAllTimersAsync();
+
+    expect(form.getFieldErrorMap("name").changeAsync).toEqual([]);
+    expect(form.getFieldMeta("name").isValidating).toBe(false);
+    expect(form.meta.get().isValidating).toBe(false);
+
+    vi.useRealTimers();
+  });
+
+  it("cancels pending debounced async validation when dontValidate is enabled", async () => {
+    vi.useFakeTimers();
+
+    const debounceMs = 100;
+    const asyncValidator = vi.fn(async () => "Async error");
+    const form = new FormControl({
+      defaultValues,
+      changeAsyncValidators: {
+        name: asyncValidator,
+      },
+      asyncDebounceMs: debounceMs,
+    });
+
+    form.setFieldValue("name", "Jane");
+    await vi.advanceTimersByTimeAsync(debounceMs / 2);
+
+    form.setFieldValue("name", "John", { dontValidate: true });
+    await vi.advanceTimersByTimeAsync(debounceMs);
+
+    expect(asyncValidator).not.toHaveBeenCalled();
+    expect(form.getFieldErrorMap("name").changeAsync).toEqual([]);
+
+    vi.useRealTimers();
+  });
+
+  it("aborts in-flight change async validation when dontValidate is enabled while keeping blur async running", async () => {
+    vi.useFakeTimers();
+
+    const debounceMs = 100;
+    let resolveChange: (value: string | null) => void = () => {};
+    let resolveBlur: (value: string | null) => void = () => {};
+    const form = new FormControl({
+      defaultValues,
+      changeAsyncValidators: {
+        name: () =>
+          new Promise<string | null>((resolve) => {
+            resolveChange = resolve;
+          }),
+      },
+      blurAsyncValidators: {
+        name: () =>
+          new Promise<string | null>((resolve) => {
+            resolveBlur = resolve;
+          }),
+      },
+      asyncDebounceMs: debounceMs,
+    });
+
+    form.setFieldValue("name", "Jane");
+    await vi.advanceTimersByTimeAsync(debounceMs);
+    const blurValidation = form.validateAsync("name", "blur");
+
+    expect(form.getFieldMeta("name").isValidating).toBe(true);
+    expect(form.meta.get().isValidating).toBe(true);
+
+    form.setFieldValue("name", "John", { dontValidate: true });
+
+    expect(form.getFieldMeta("name").isValidating).toBe(true);
+    expect(form.meta.get().isValidating).toBe(true);
+
+    resolveChange("Stale change async error");
+    await Promise.resolve();
+
+    expect(form.getFieldErrorMap("name").changeAsync).toEqual([]);
+    expect(form.getFieldMeta("name").isValidating).toBe(true);
+
+    resolveBlur(null);
+    await blurValidation;
+
+    expect(form.getFieldMeta("name").isValidating).toBe(false);
+    expect(form.meta.get().isValidating).toBe(false);
+
+    vi.useRealTimers();
+  });
+
   it("keeps change errors when dontValidate is enabled", async () => {
     const form = new FormControl({
       defaultValues,
@@ -620,6 +766,351 @@ describe("FormControl setFieldValue", () => {
       oldValue: "",
       form,
       cause: DEFAULT_CHANGE_CAUSE,
+    });
+  });
+
+  it("clones array values and preserves non-plain leaf instances by reference", () => {
+    class Attachment {
+      constructor(public filename: string) {}
+    }
+
+    const attachment = new Attachment("resume.pdf");
+    const createdAt = new Date("2026-01-01T00:00:00.000Z");
+    const inputLinks = ["https://one.com"];
+
+    type RichValues = {
+      links: string[];
+      createdAt: Date | null;
+      meta: {
+        attachment: Attachment;
+        dates: Date[];
+      };
+    };
+
+    const form = new FormControl<RichValues>({
+      defaultValues: {
+        links: [],
+        createdAt: null,
+        meta: {
+          attachment,
+          dates: [],
+        },
+      },
+    });
+
+    form.setFieldValue("links", inputLinks, { dontValidate: true });
+    inputLinks.push("https://mutated.com");
+
+    expect(form.getFieldValue("links")).toEqual(["https://one.com"]);
+    expect(form.getFieldValue("links")).not.toBe(inputLinks);
+
+    form.setFieldValue("createdAt", createdAt, { dontValidate: true });
+    expect(form.getFieldValue("createdAt")).toBe(createdAt);
+
+    form.setFieldValue("meta", { attachment, dates: [createdAt] }, { dontValidate: true });
+    expect(form.getFieldValue("meta.attachment")).toBe(attachment);
+    expect(form.getFieldValue("meta.dates.0")).toBe(createdAt);
+  });
+
+  describe("plain object replacement with dropped keys", () => {
+    type ProfileFormValues = {
+      profile?: {
+        age?: number;
+        bio?: string;
+        address?: {
+          city?: string;
+        };
+      };
+    };
+
+    it("keeps metadata on surviving and dropped keys and treats dropped keys as set to undefined", () => {
+      const bioRequiredMsg = "Bio is required";
+      const cityRequiredMsg = "City is required";
+      const existingBlurError = {
+        path: "profile.bio" as const,
+        type: "blur" as const,
+        message: "Blur error",
+        meta: {},
+      };
+
+      const bioValidator = vi.fn((value?: string) => (value ? null : bioRequiredMsg));
+      const cityValidator = vi.fn((value?: string) => (value ? null : cityRequiredMsg));
+      const bioValueSub = vi.fn();
+      const cityValueSub = vi.fn();
+      const bioMetaSub = vi.fn();
+
+      const form = new FormControl<ProfileFormValues>({
+        defaultValues: {
+          profile: {
+            age: 20,
+            bio: "Engineer",
+            address: { city: "Hanoi" },
+          },
+        },
+        changeValidators: {
+          "profile.bio": bioValidator,
+          "profile.address.city": cityValidator,
+        },
+        valueSubscribers: {
+          "profile.bio": bioValueSub,
+          "profile.address.city": cityValueSub,
+        },
+      });
+
+      form.setFieldMeta("profile.age", {
+        ...DEFAULT_META,
+        isBlurred: true,
+      });
+      form.setFieldMeta("profile.bio", {
+        ...DEFAULT_META,
+        isBlurred: true,
+        errors: {
+          ...DEFAULT_META.errors,
+          blur: [existingBlurError],
+        },
+      });
+      form.subscribeFieldMeta("profile.bio", bioMetaSub);
+
+      form.setFieldValue("profile", { age: 25 });
+
+      expect(form.getFieldMeta("profile.age")).toMatchObject({
+        isBlurred: true,
+        isTouched: true,
+        isDirty: true,
+      });
+
+      expect(bioValidator).toHaveBeenCalledWith(undefined, form);
+      expect(cityValidator).toHaveBeenCalledWith(undefined, form);
+
+      expect(form.getFieldMeta("profile.bio")).toMatchObject({
+        isBlurred: true,
+        isTouched: true,
+        isDirty: true,
+        errors: {
+          ...DEFAULT_META.errors,
+          blur: [existingBlurError],
+          change: [
+            {
+              path: "profile.bio",
+              type: "change",
+              message: bioRequiredMsg,
+              meta: {},
+            },
+          ],
+        },
+      });
+
+      expect(form.getFieldErrorMap("profile.address.city").change).toEqual([
+        {
+          path: "profile.address.city",
+          type: "change",
+          message: cityRequiredMsg,
+          meta: {},
+        },
+      ]);
+
+      expect(bioMetaSub).toHaveBeenCalledOnce();
+      expect(bioValueSub).toHaveBeenCalledWith({
+        value: undefined,
+        oldValue: "Engineer",
+        form,
+        cause: DEFAULT_CHANGE_CAUSE,
+      });
+      expect(cityValueSub).toHaveBeenCalledWith({
+        value: undefined,
+        oldValue: "Hanoi",
+        form,
+        cause: DEFAULT_CHANGE_CAUSE,
+      });
+    });
+
+    it("treats nested keys as set to undefined when replacing a plain object with undefined", () => {
+      const bioValueSub = vi.fn();
+      const form = new FormControl<ProfileFormValues>({
+        defaultValues: {
+          profile: {
+            age: 20,
+            bio: "Engineer",
+          },
+        },
+        valueSubscribers: {
+          "profile.bio": bioValueSub,
+        },
+      });
+
+      form.setFieldMeta("profile.bio", {
+        ...DEFAULT_META,
+        isBlurred: true,
+      });
+
+      form.setFieldValue("profile", undefined, { dontValidate: true });
+
+      expect(form.getFieldMeta("profile.bio")).toMatchObject({
+        isBlurred: true,
+        isTouched: true,
+        isDirty: true,
+      });
+      expect(bioValueSub).toHaveBeenCalledWith({
+        value: undefined,
+        oldValue: "Engineer",
+        form,
+        cause: DEFAULT_CHANGE_CAUSE,
+      });
+    });
+  });
+
+  describe("recursive nested array replacement inside plain objects", () => {
+    type NestedArrayFormValues = {
+      profile: {
+        name: string;
+        tags?: string[];
+      };
+    };
+
+    it("replaces nested array identities, clears old item state, and notifies removed item subscribers", async () => {
+      vi.useFakeTimers();
+
+      const debounceMs = 50;
+      let resolveTagAsync: (value: string | null) => void = () => {};
+      const removedItemMetaSub = vi.fn();
+      const removedItemValueSub = vi.fn();
+      const events: Array<{ type: string; replacedArray?: boolean }> = [];
+
+      const form = new FormControl<NestedArrayFormValues>({
+        defaultValues: {
+          profile: {
+            name: "Jane",
+            tags: ["alpha", "beta"],
+          },
+        },
+        changeAsyncValidators: {
+          "profile.tags.[n]": () =>
+            new Promise<string | null>((resolve) => {
+              resolveTagAsync = resolve;
+            }),
+        },
+        asyncDebounceMs: debounceMs,
+      });
+
+      form.setFieldMeta("profile.tags.0", {
+        ...DEFAULT_META,
+        isBlurred: true,
+        errors: {
+          ...DEFAULT_META.errors,
+          blur: [
+            {
+              path: "profile.tags.0",
+              type: "blur",
+              message: "Old tag error",
+              meta: {},
+            },
+          ],
+        },
+      });
+
+      form.setFieldValue("profile.tags.1", "beta-edited");
+      await vi.advanceTimersByTimeAsync(debounceMs);
+      expect(form.getFieldMeta("profile.tags.1").isValidating).toBe(true);
+
+      form.subscribeFieldMeta("profile.tags.1", removedItemMetaSub);
+      form.subscribeFieldValue("profile.tags.1", removedItemValueSub);
+      form._devBus.subscribe((event) =>
+        events.push(event as { type: string; replacedArray?: boolean }),
+      );
+
+      form.setFieldValue("profile", { name: "Jane", tags: ["gamma"] }, { dontValidate: true });
+
+      resolveTagAsync("Stale tag async error");
+      await vi.runAllTimersAsync();
+
+      expect(form.getFieldMeta("profile.tags.0")).toMatchObject({
+        isBlurred: false,
+        isTouched: true,
+        isDirty: true,
+        errors: DEFAULT_META.errors,
+      });
+      expect(form.getFieldMeta("profile.tags.1")).toEqual(DEFAULT_META);
+      expect(form.meta.get().isValidating).toBe(false);
+      expect(removedItemMetaSub).toHaveBeenCalledWith(DEFAULT_META);
+      expect(removedItemValueSub).toHaveBeenCalledWith({
+        value: undefined,
+        oldValue: "beta-edited",
+        form,
+        cause: DEFAULT_CHANGE_CAUSE,
+      });
+      expect(events.find((event) => event.type === "field:value")).toMatchObject({
+        type: "field:value",
+        replacedArray: true,
+      });
+
+      vi.useRealTimers();
+    });
+
+    it("clears nested array items while treating the dropped array key itself as set to undefined", () => {
+      const tagsRequiredMsg = "Tags required";
+      const tagsValueSub = vi.fn();
+      const itemMetaSub = vi.fn();
+      const itemValueSub = vi.fn();
+
+      const form = new FormControl<NestedArrayFormValues>({
+        defaultValues: {
+          profile: {
+            name: "Jane",
+            tags: ["alpha", "beta"],
+          },
+        },
+        changeValidators: {
+          "profile.tags": (value) => (value && value.length > 0 ? null : tagsRequiredMsg),
+        },
+        valueSubscribers: {
+          "profile.tags": tagsValueSub,
+          "profile.tags.0": itemValueSub,
+        },
+      });
+
+      form.setFieldMeta("profile.tags", {
+        ...DEFAULT_META,
+        isBlurred: true,
+      });
+      form.setFieldMeta("profile.tags.0", {
+        ...DEFAULT_META,
+        isBlurred: true,
+      });
+      form.subscribeFieldMeta("profile.tags.0", itemMetaSub);
+
+      form.setFieldValue("profile", { name: "Jane" });
+
+      expect(form.getFieldMeta("profile.tags")).toMatchObject({
+        isBlurred: true,
+        isTouched: true,
+        isDirty: true,
+        errors: {
+          ...DEFAULT_META.errors,
+          change: [
+            {
+              path: "profile.tags",
+              type: "change",
+              message: tagsRequiredMsg,
+              meta: {},
+            },
+          ],
+        },
+      });
+      expect(tagsValueSub).toHaveBeenCalledWith({
+        value: undefined,
+        oldValue: ["alpha", "beta"],
+        form,
+        cause: DEFAULT_CHANGE_CAUSE,
+      });
+
+      expect(form.getFieldMeta("profile.tags.0")).toEqual(DEFAULT_META);
+      expect(itemMetaSub).toHaveBeenCalledWith(DEFAULT_META);
+      expect(itemValueSub).toHaveBeenCalledWith({
+        value: undefined,
+        oldValue: "alpha",
+        form,
+        cause: DEFAULT_CHANGE_CAUSE,
+      });
     });
   });
 });

@@ -19,16 +19,19 @@ import type {
   FormDiagnosticInput,
   FormMeta,
   FormValidators,
+  Noop,
   ValidationCause,
   Validator,
   ValidatorMap,
   ValueChangeData,
+  ValueSubscribers,
 } from "./types";
 import { clone } from "./utils/clone";
 import { collectFieldPaths } from "./utils/collectFieldPaths";
 import { createSubject, type Observer, type Subject } from "./utils/createSubject";
 import { newPatcher } from "./utils/newPatcher";
-import { get } from "./utils/object";
+import { entries, get } from "./utils/object";
+import { PathTrie } from "./utils/PathTrie";
 import { toWildCardDeepName } from "./utils/toWildCardDeepName";
 
 type ValueSubjects<TFormValues> = Map<
@@ -62,6 +65,7 @@ export type AsyncValidationSpec<TFormValues, TName extends DeepNames<TFormValues
 
 export interface FormCoreOptions<TFormValues> {
   defaultValues?: TFormValues;
+  valueSubscribers?: ValueSubscribers<TFormValues>;
   changeValidators?: FormValidators<TFormValues>;
   changeAsyncValidators?: FormAsyncValidators<TFormValues>;
   blurValidators?: FormValidators<TFormValues>;
@@ -72,13 +76,17 @@ export interface FormCoreOptions<TFormValues> {
 export class FormCore<TFormValues> {
   _defaultValues: TFormValues;
   _values: TFormValues;
-  meta: FormMetaControl;
 
+  meta: FormMetaControl;
   fieldMetaMap: Map<FieldId, FieldMeta<TFormValues>> = new Map();
+  valueSubjects: ValueSubjects<TFormValues> = new Map();
+  metaSubjects: MetaSubjects<TFormValues> = new Map();
+  unsubscribers: Noop[] = [];
+
   fieldIdRegistry = new FieldIdentityRegistry<TFormValues>();
+  subscribedPaths = new PathTrie<DeepNames<TFormValues>>();
 
   asyncDebounceMs: number;
-
   validators: ValidatorMap<TFormValues>;
   asyncValidators: AsyncValidatorMap<TFormValues>;
 
@@ -92,12 +100,11 @@ export class FormCore<TFormValues> {
   };
   runningValidatorMap = new RunningValidatorMap();
 
-  valueSubjects: ValueSubjects<TFormValues> = new Map();
-  metaSubjects: MetaSubjects<TFormValues> = new Map();
   _devBus: Subject<FormDevEvent> = createSubject<FormDevEvent>();
 
   constructor({
     defaultValues,
+    valueSubscribers,
     changeValidators,
     changeAsyncValidators,
     blurValidators,
@@ -106,6 +113,16 @@ export class FormCore<TFormValues> {
   }: FormCoreOptions<TFormValues> = {}) {
     this._defaultValues = defaultValues !== undefined ? clone(defaultValues) : ({} as TFormValues);
     this._values = clone(this._defaultValues);
+
+    if (valueSubscribers) {
+      for (const [name, subscriber] of entries(valueSubscribers)) {
+        if (!subscriber) continue;
+
+        const unsubscribe = this.subscribeFieldValue(name, subscriber);
+
+        this.unsubscribers.push(unsubscribe);
+      }
+    }
 
     this.validators = {
       change: changeValidators !== undefined ? changeValidators : {},
@@ -312,8 +329,24 @@ export class FormCore<TFormValues> {
     const subject = this.metaSubjects.get(key) || createSubject();
 
     this.metaSubjects.set(key, subject);
+    this.subscribedPaths.add(key);
 
-    return subject.subscribe(subscriber);
+    const unsubscribe = subject.subscribe(subscriber);
+    let active = true;
+
+    return () => {
+      if (!active) {
+        return;
+      }
+
+      active = false;
+      unsubscribe();
+      this.subscribedPaths.remove(key);
+
+      if (subject.observers.length === 0 && this.metaSubjects.get(key) === subject) {
+        this.metaSubjects.delete(key);
+      }
+    };
   };
 
   /**
@@ -326,8 +359,26 @@ export class FormCore<TFormValues> {
     const subject = this.valueSubjects.get(name) || createSubject();
 
     this.valueSubjects.set(name, subject);
+    this.subscribedPaths.add(name);
 
-    return (subject as Subject<ValueChangeData<TFormValues, TName>>).subscribe(subscriber);
+    const unsubscribe = (subject as Subject<ValueChangeData<TFormValues, TName>>).subscribe(
+      subscriber,
+    );
+    let active = true;
+
+    return () => {
+      if (!active) {
+        return;
+      }
+
+      active = false;
+      unsubscribe();
+      this.subscribedPaths.remove(name);
+
+      if (subject.observers.length === 0 && this.valueSubjects.get(name) === subject) {
+        this.valueSubjects.delete(name);
+      }
+    };
   };
 
   /**

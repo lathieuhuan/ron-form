@@ -292,6 +292,118 @@ describe("FieldArrayControl", () => {
 
         expect(asyncValidator).not.toHaveBeenCalled();
       });
+
+      it("cancels pending debounced async validation when sync validation fails", async () => {
+        const debounceMs = 100;
+        const asyncValidator = vi.fn(async () => "Async error");
+        const form = new FormControl({
+          defaultValues,
+          changeValidators: {
+            tags: (value) => (value.length > 1 ? "Too many tags" : null),
+          },
+          changeAsyncValidators: {
+            tags: asyncValidator,
+          },
+          asyncDebounceMs: debounceMs,
+        });
+        const fieldArray = new FieldArrayControl("tags", form);
+
+        fieldArray.insert("a");
+        await vi.advanceTimersByTimeAsync(debounceMs / 2);
+
+        fieldArray.insert("b");
+        await vi.advanceTimersByTimeAsync(debounceMs);
+
+        expect(asyncValidator).not.toHaveBeenCalled();
+        expect(form.getFieldErrorMap("tags").changeAsync).toEqual([]);
+      });
+
+      it("aborts in-flight async validation when sync validation fails", async () => {
+        const debounceMs = 100;
+        let resolveValidator: (value: string | null) => void = () => {};
+        const asyncValidator = vi.fn(
+          () =>
+            new Promise<string | null>((resolve) => {
+              resolveValidator = resolve;
+            }),
+        );
+        const form = new FormControl({
+          defaultValues,
+          changeValidators: {
+            tags: (value) => (value.length > 1 ? "Too many tags" : null),
+          },
+          changeAsyncValidators: {
+            tags: asyncValidator,
+          },
+          asyncDebounceMs: debounceMs,
+        });
+        const fieldArray = new FieldArrayControl("tags", form);
+
+        fieldArray.insert("a");
+        await vi.advanceTimersByTimeAsync(debounceMs);
+
+        expect(form.getFieldMeta("tags").isValidating).toBe(true);
+        expect(form.meta.get().isValidating).toBe(true);
+
+        fieldArray.insert("b");
+
+        expect(form.getFieldMeta("tags").isValidating).toBe(false);
+        expect(form.meta.get().isValidating).toBe(false);
+
+        resolveValidator("Stale async error");
+        await vi.runAllTimersAsync();
+
+        expect(form.getFieldErrorMap("tags").changeAsync).toEqual([]);
+        expect(form.getFieldMeta("tags").isValidating).toBe(false);
+        expect(form.meta.get().isValidating).toBe(false);
+      });
+
+      it("cancels pending debounced and aborts in-flight async validation when dontValidate is enabled", async () => {
+        const debounceMs = 100;
+        let resolveValidator: (value: string | null) => void = () => {};
+        const asyncValidator = vi.fn(
+          () =>
+            new Promise<string | null>((resolve) => {
+              resolveValidator = resolve;
+            }),
+        );
+        const form = new FormControl({
+          defaultValues,
+          changeAsyncValidators: {
+            tags: asyncValidator,
+          },
+          asyncDebounceMs: debounceMs,
+        });
+        const fieldArray = new FieldArrayControl("tags", form);
+
+        // Cancel during debounce
+        fieldArray.insert("a");
+        await vi.advanceTimersByTimeAsync(debounceMs / 2);
+        fieldArray.insert("b", undefined, { dontValidate: true });
+        await vi.advanceTimersByTimeAsync(debounceMs);
+
+        expect(asyncValidator).not.toHaveBeenCalled();
+
+        // Abort in-flight
+        fieldArray.insert("c");
+        await vi.advanceTimersByTimeAsync(debounceMs);
+
+        expect(asyncValidator).toHaveBeenCalledOnce();
+        expect(form.getFieldMeta("tags").isValidating).toBe(true);
+        expect(form.meta.get().isValidating).toBe(true);
+
+        fieldArray.insert("d", undefined, { dontValidate: true });
+
+        expect(form.getFieldMeta("tags").isValidating).toBe(false);
+        expect(form.meta.get().isValidating).toBe(false);
+
+        resolveValidator("Stale async error");
+        await vi.runAllTimersAsync();
+
+        expect(form.getFieldErrorMap("tags").changeAsync).toEqual([]);
+        expect(form.getFieldMeta("tags").isValidating).toBe(false);
+        expect(form.meta.get().isValidating).toBe(false);
+      });
     });
   });
 

@@ -181,6 +181,7 @@ export class FieldArrayControl<
     const notifiedNames = this.collectAffectedFields(oldValue, newValue, mutation);
 
     if (dontValidate) {
+      form.cancelAsyncValidation("change", arrayId);
       notifiedNames.add(this.name);
     }
 
@@ -226,6 +227,8 @@ export class FieldArrayControl<
     // TODO add an option to validate async even if there are sync errors
     if (meta.errors.change.length === 0) {
       form.scheduleAsyncValidation(form.asyncValidationSpec("change", this.name));
+    } else {
+      form.cancelAsyncValidation("change", arrayId);
     }
 
     return newValue;
@@ -313,7 +316,7 @@ export class FieldArrayControl<
     oldValue: TItemValue[],
     newValue: TItemValue[],
     mutation: ArrayIdentityMutation<TItemValue>,
-  ): Set<string> => {
+  ): Set<DeepNames<TFormValues>> => {
     const indices: number[] = [];
 
     if (mutation.type === "swap") {
@@ -331,22 +334,19 @@ export class FieldArrayControl<
       }
     }
 
-    const fields = new Set<string>();
+    const fields = new Set<DeepNames<TFormValues>>();
 
     for (const index of indices) {
       const prefix = `${this.name}.${index}`;
 
-      collectFieldPaths(oldValue[index], prefix, [prefix]).forEach((path) => fields.add(path));
-      collectFieldPaths(newValue[index], prefix, [prefix]).forEach((path) => fields.add(path));
+      collectFieldPaths(oldValue[index], prefix, [prefix]).forEach((path) =>
+        fields.add(path as DeepNames<TFormValues>),
+      );
+      collectFieldPaths(newValue[index], prefix, [prefix]).forEach((path) =>
+        fields.add(path as DeepNames<TFormValues>),
+      );
 
-      for (const subscribedField of [
-        ...this.form.metaSubjects.keys(),
-        ...this.form.valueSubjects.keys(),
-      ]) {
-        if (subscribedField === prefix || String(subscribedField).startsWith(`${prefix}.`)) {
-          fields.add(subscribedField);
-        }
-      }
+      this.form.subscribedPaths.collectSubtree(prefix, fields, { includeSelf: true });
     }
 
     return fields;
